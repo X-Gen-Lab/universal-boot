@@ -47,8 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: git submodule update --init ext/bearssl
-      - run: command -v clang-format-18 || (sudo apt-get update -qq && sudo apt-get install -y clang-format-18)
-      - run: python3 tools/dev/check_format.py
+      - name: Use the same formatter as local acceptance
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uff-format"
+          "$RUNNER_TEMP/uff-format/bin/python" -m pip install clang-format==18.1.8
+          UFF_CLANG_FORMAT="$RUNNER_TEMP/uff-format/bin/clang-format" python3 tools/dev/check_format.py
       - run: CC=clang cmake -S . -B build/fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug -DUFF_BUILD_FUZZ=ON
       - run: cmake --build build/fuzz --parallel 3
       - run: python3 tools/dev/fuzz.py build/fuzz --runs 12000
