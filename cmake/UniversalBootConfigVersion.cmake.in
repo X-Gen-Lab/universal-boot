@@ -1,0 +1,15 @@
+# CMake accepts numeric versions in find_package. Inspect UniversalBoot_SEMVER
+# after unversioned discovery when selecting an explicitly pinned prerelease.
+set(PACKAGE_VERSION "@UFF_NUMERIC_VERSION@")
+set(PACKAGE_VERSION_COMPATIBLE FALSE)
+set(PACKAGE_VERSION_EXACT FALSE)
+if("@UFF_SEMVER@" MATCHES "-" OR PACKAGE_FIND_VERSION_RANGE)
+    return()
+endif()
+if(PACKAGE_FIND_VERSION_MAJOR EQUAL @PROJECT_VERSION_MAJOR@
+        AND NOT PACKAGE_FIND_VERSION VERSION_GREATER PACKAGE_VERSION)
+    set(PACKAGE_VERSION_COMPATIBLE TRUE)
+    if(PACKAGE_FIND_VERSION VERSION_EQUAL PACKAGE_VERSION)
+        set(PACKAGE_VERSION_EXACT TRUE)
+    endif()
+endif()

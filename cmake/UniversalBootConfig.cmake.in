@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/UniversalBootTargets.cmake")
+set(UniversalBoot_SEMVER "@UFF_SEMVER@")
+check_required_components(UniversalBoot)

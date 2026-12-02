@@ -1,0 +1,10 @@
+/build/
+/out/
+/.cache/
+CMakeUserPresets.json
+__pycache__/
+*.py[cod]
+.venv/
+*.pem
+*.key
+*.uff-key

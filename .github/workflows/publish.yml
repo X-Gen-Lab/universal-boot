@@ -1,0 +1,58 @@
+name: Attach verified SDK and qualification records
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+      verification_run:
+        description: Successful software verification run for the same commit
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      VERIFIED_RUN: ${{ inputs.verification_run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Match the exact commit to all verification jobs
+        run: |
+          test "$RELEASE_TAG" = "v$(cat VERSION)"
+          test "$(gh run view "$VERIFIED_RUN" --json headSha --jq .headSha)" = "$(git rev-parse HEAD)"
+          test "$(gh run view "$VERIFIED_RUN" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$VERIFIED_RUN" --json workflowName --jq .workflowName)" = 'Verify software delivery'
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+      - name: Build the relocatable Linux SDK
+        run: |
+          git submodule update --init ext/bearssl
+          cmake --preset sdk
+          cmake --build --preset sdk --parallel 3
+          python3 tests/integration/sdk_test.py "$(command -v cmake)" build/sdk
+          cmake --install build/sdk --prefix "$RUNNER_TEMP/uff-sdk"
+          mkdir dist
+          tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-sdk-linux-x86_64-$RELEASE_TAG.tar.gz" uff-sdk
+      - name: Gather matching records and publish
+        run: |
+          gh run download "$VERIFIED_RUN" --dir "$RUNNER_TEMP/evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/evidence/source-commit.txt"
+          git submodule status --cached > "$RUNNER_TEMP/evidence/dependencies.txt"
+          test -s "$RUNNER_TEMP/evidence/native-debug-junit/results.xml"
+          test -s "$RUNNER_TEMP/evidence/native-release-junit/results.xml"
+          test -s "$RUNNER_TEMP/evidence/native-asan-junit/results.xml"
+          find "$RUNNER_TEMP/evidence/arm-qualification" -name qualification.json -size +0c | grep -q .
+          tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-qualification-$RELEASE_TAG.tar.gz" evidence
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" *.tar.gz SHA256SUMS
