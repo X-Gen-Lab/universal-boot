@@ -2,7 +2,7 @@
 
 Universal Boot 是一套 C11 MCU 固件生命周期框架。设备先验证签名和目标身份，再执行可恢复的下载、安装和试启动。应用完成自检并确认后，本次事务才成功。固件核心静态装配，可在裸机、外部应用的 OTA 路径或独立救援入口运行。
 
-[详细架构](docs/explanation/architecture.md) · [完整交付规划与开发流程](docs/development/delivery.md) · [Native 首次升级](docs/guides/first-update.md) · [产品裁剪](docs/reference/profiles.md) · [验证边界](docs/reference/qualification.md)
+[中英文手册](docs/site/README.md) · [详细架构](docs/explanation/architecture.md) · [完整交付规划与开发流程](docs/development/delivery.md) · [Native 首次升级](docs/guides/first-update.md) · [产品裁剪](docs/reference/profiles.md) · [验证边界](docs/reference/qualification.md)
 
 | 仓库 | 可直接使用的交付 |
 | --- | --- |

@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Universal Boot handbook\n"
+"Language: en\n"
+"PO-Revision-Date: 2026-12-03 03:13+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-UFF-Source-SHA256: c5cfd86b0c5d004342445db6427247de7fa77d608ba3659d7d36577b2db65a3b\n"
+
+msgid "Universal Boot 使用手册"
+msgstr "Universal Boot handbook"
+
+msgid "一次升级在新固件通过应用自检、设备持久记录确认结果后完成。发布者授权镜像，在线主机传输镜像，设备在自己的存储上验证字节并管理启动决定。"
+msgstr "An upgrade completes after the new application passes its self-test and the device durably records confirmation. The publisher authorizes an image, the online host delivers it, and the device verifies the bytes in its own storage and decides what to boot."
+
+msgid "选择工作入口"
+msgstr "Choose a repository"
+
+msgid "**交付 MCU 固件**　设备仓提供 C11 核心、APP SDK、板级装配、Native 设备和故障注入测试。[设备仓库](https://github.com/X-Gen-Lab/universal-boot)"
+msgstr "**Build MCU firmware**. The device repository provides the C11 core, application SDK, board assemblies, Native device and fault-injection tests. [Device repository](https://github.com/X-Gen-Lab/universal-boot)"
+
+msgid "**制作签名制品**　离线工具生成单组件 UFI1 镜像，或将多个镜像和依赖关系签入一个 UFR1 发布包。[制品工具仓库](https://github.com/X-Gen-Lab/universal-boot-tools)"
+msgstr "**Create signed artifacts**. The offline tools produce single-component UFI1 images and sign multiple images and their dependencies into one UFR1 release package. [Artifact tools repository](https://github.com/X-Gen-Lab/universal-boot-tools)"
+
+msgid "**升级一块板或一套设备**　在线主机通过逻辑升级服务查询能力、续传并激活候选。单板操作后可查询确认结果。整机编排等待每块板自检确认，再释放部署者提供的安全锁。[在线主机仓库](https://github.com/X-Gen-Lab/universal-boot-host)"
+msgstr "**Update a board or a fleet**. The online host queries capabilities, resumes transfers and activates candidates through the logical update service. An operator can query the result after a single-board update. Fleet orchestration waits for each application to confirm before releasing the interlock supplied by the deployment. [Online host repository](https://github.com/X-Gen-Lab/universal-boot-host)"

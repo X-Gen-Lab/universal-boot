@@ -1,0 +1,30 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Universal Boot handbook\n"
+"Language: en\n"
+"PO-Revision-Date: 2026-12-03 03:13+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-UFF-Source-SHA256: e360276510adccee3fe7a7cda7c088b7fc04e12a211849772920ad2ddbcb0e04\n"
+
+msgid "在 Native 设备上完成一次签名升级"
+msgstr "Complete a signed update on a Native device"
+
+msgid "本练习使用临时开发密钥，升级对象是本地文件型设备。你会看到一份签名镜像通过主机进入设备，在另一个设备进程中仍能读到已确认的升级结果。"
+msgstr "This exercise targets a local file-backed device and uses a temporary development key. You will transfer a signed image through the host and read its confirmed result from a new device process."
+
+msgid "准备设备和主机"
+msgstr "Prepare the device and host"
+
+msgid "在 POSIX 环境中准备 C11 和 C++17 编译器、CMake 3.22 或更新版本、Ninja、Python 3.11 或更新版本及 OpenSSL 3。首次检出会下载固定版本的子模块。以下命令来自设备仓的构建指南。"
+msgstr "Use a POSIX environment with C11 and C++17 compilers, CMake 3.22 or later, Ninja, Python 3.11 or later and OpenSSL 3. The initial checkout downloads the pinned submodules. The commands below come from the device repository’s build guide."
+
+msgid "签名、传输并读回"
+msgstr "Sign, transfer and read back"
+
+msgid "保留激活的虚拟环境，在设备仓根目录执行下列命令。两次主机调用使用同一份文件型 Flash。第一次允许 Native 应用模型在本地自检通过后确认，第二次启动新的设备进程并读取持久状态。"
+msgstr "Keep the virtual environment active and run these commands at the root of the device repository. Both host invocations use the same flash file. The first allows the Native application model to confirm after its local self-test. The second starts a new device process and reads the durable state."
+
+msgid "预期状态为 `IDLE`，最近结果为 `CONFIRMED`，安全计数器为 7。参考板需要按生成的 profile 使用确切执行地址。部署方决定真实应用的自检条件与维护授权。[Native 教程与续传用例](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/first-update.md)"
+msgstr "Expect phase `IDLE`, last result `CONFIRMED` and security counter 7. Reference boards require the exact execution address in their generated profile. The deployment defines the real application's self-test and maintenance authorization. [Native tutorial and resume tests](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/first-update.md)"

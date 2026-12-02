@@ -95,13 +95,20 @@ def qualify_write_policy(directory, cpu, root_domain):
 def qualify(out):
     # Keep private test keys outside any published build/CI output, and remove
     # them even when tool execution fails.
-    report = {"boards": {}, "qemu": [], "physical_hil": "not_executed"}
+    report = {
+        "version": (ROOT / "VERSION").read_text().strip(), "boards": {}, "qemu": [],
+        "physical_hil": "not_executed", "inputs": {},
+        "toolchain": {tool: run([tool, "--version"], capture=True).stdout.splitlines()[0]
+                      for tool in ("cmake", "arm-none-eabi-gcc", "qemu-system-arm")},
+    }
     with tempfile.TemporaryDirectory() as temp:
         temporary = Path(temp)
         key, public = temporary / "app.pem", temporary / "app.sec1"
         root_key, root_pub = temporary / "root.pem", temporary / "root.sec1"
         uff_image.keygen(key, public)
         uff_image.keygen(root_key, root_pub)
+        report["test_key_sha256"] = {purpose: hashlib.sha256(path.read_bytes()).hexdigest()
+                                     for purpose, path in (("app", public), ("stage0", root_pub))}
         for source in sorted((ROOT / "boards").glob("*/*.toml")):
             name = source.parent.name + "-" + source.stem
             directory = out / name
@@ -170,6 +177,12 @@ def qualify(out):
                     "size": run(["arm-none-eabi-size", elf], capture=True).stdout.splitlines()[-1].strip(),
                 }
             report["boards"][name] = board_facts
+            report["inputs"][name] = {
+                "board": source.relative_to(ROOT).as_posix(),
+                "board_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "profile_sha256": hashlib.sha256((directory / "generated/host.json").read_bytes()).hexdigest(),
+                "factory_sha256": hashlib.sha256(pristine).hexdigest(),
+            }
             if not two_stage:
                 qualify_cpu(out / ("qemu-" + profile["cpu"]), profile["cpu"],
                             directory, key, public)

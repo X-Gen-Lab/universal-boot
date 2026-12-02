@@ -36,16 +36,24 @@ jobs:
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
       - name: Build the relocatable Linux SDK
         run: |
-          git submodule update --init ext/bearssl
+          git submodule update --init --recursive
           cmake --preset sdk
           cmake --build --preset sdk --parallel 3
           python3 tests/integration/sdk_test.py "$(command -v cmake)" build/sdk
           cmake --install build/sdk --prefix "$RUNNER_TEMP/uff-sdk"
           mkdir dist
+          git ls-files --recurse-submodules -z > "$RUNNER_TEMP/tracked-files"
+          tar --no-recursion --owner=0 --group=0 --numeric-owner \
+            --transform "flags=r;s,^,universal-boot-$RELEASE_TAG/," --mtime="@$(git log -1 --format=%ct)" \
+            -czf "dist/universal-boot-source-$RELEASE_TAG.tar.gz" --null --files-from "$RUNNER_TEMP/tracked-files"
           tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-sdk-linux-x86_64-$RELEASE_TAG.tar.gz" uff-sdk
       - name: Gather matching records and publish
         run: |
           gh run download "$VERIFIED_RUN" --dir "$RUNNER_TEMP/evidence"
+          test -s "$RUNNER_TEMP/evidence/bilingual-handbook/en/index.html"
+          test -s "$RUNNER_TEMP/evidence/bilingual-handbook/zh_CN/index.html"
+          mv "$RUNNER_TEMP/evidence/bilingual-handbook" "$RUNNER_TEMP/handbook"
+          tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-handbook-$RELEASE_TAG.tar.gz" handbook
           git rev-parse HEAD > "$RUNNER_TEMP/evidence/source-commit.txt"
           git submodule status --cached > "$RUNNER_TEMP/evidence/dependencies.txt"
           test -s "$RUNNER_TEMP/evidence/native-debug-junit/results.xml"

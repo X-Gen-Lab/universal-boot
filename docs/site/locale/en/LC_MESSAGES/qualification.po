@@ -1,0 +1,33 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Universal Boot handbook\n"
+"Language: en\n"
+"PO-Revision-Date: 2026-12-03 03:13+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-UFF-Source-SHA256: 659b8aab5dc63d30e34c13e383db29d0d8b30760224b982ffc736f0f229a61a7\n"
+
+msgid "开发和验收"
+msgstr "Development and qualification"
+
+msgid "设备仓的两个工具子模块固定了联测使用的提交。三个仓的公开版本各自遵循 SemVer 2.0.0。镜像格式、线协议和设备防降级计数器分别演进。[开发与发布规则](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/development/delivery.md)"
+msgstr "The device repository pins the two tool commits used for integration. Each repository versions its public release using SemVer 2.0.0. The image format, wire protocol and device anti-rollback counter evolve separately. [Development and release rules](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/development/delivery.md)"
+
+msgid "各项检查证明什么"
+msgstr "What each check establishes"
+
+msgid "Native CTest、GoogleTest 和 GoogleMock 验证软件合同、错误传播与模拟掉电后的恢复。独立设备进程验证断线续传、本地应用确认和跨设备顺序。"
+msgstr "Native CTest, GoogleTest and GoogleMock exercise software contracts, error propagation and recovery after simulated power cuts. Separate device processes verify reconnect and resume, local application confirmation and inter-device ordering."
+
+msgid "外部工程使用已安装的 CMake 包构建并运行，可以验证公共头文件、C/C++ 消费方式和目标依赖。在全新环境安装两个 wheel，可以验证独立 CLI 的版本和入口。"
+msgstr "Building and running an external project against the installed CMake package exercises public headers, C and C++ consumers and target dependencies. Installing both wheels in a new environment verifies the standalone CLI versions and entry points."
+
+msgid "ARM ELF、BIN 和 map 关联到精确的料号、配置和工具链。QEMU 在所用 CPU 模型中检查验签和向量跳转。"
+msgstr "ARM ELF, BIN and map files are tied to specific parts, configurations and toolchains. QEMU checks verification and vector handoff on the CPU models used."
+
+msgid "实板 HIL 需要板卡修订、芯片和探头身份、同一映像、受控电源及现场记录。当前物理验收状态为 `not_executed`。"
+msgstr "Physical HIL requires board revision, chip and probe identities, the same image, controlled power and site records. The physical qualification status is `not_executed`."
+
+msgid "产品投产前应按板卡验证电气掉电、看门狗、真实通信、Flash 保护和业务自检。按实际执行的层级引用证据。[验证边界](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/qualification.md) · [硬件验收步骤](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hardware-qualification.md)"
+msgstr "Before production, qualify electrical power cuts, the watchdog, physical communications, flash protection and the product self-test on the target board. Cite evidence from the level actually exercised. [Qualification boundaries](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/qualification.md) · [Hardware qualification procedure](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hardware-qualification.md)"

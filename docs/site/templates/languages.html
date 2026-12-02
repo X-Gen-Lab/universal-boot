@@ -1,0 +1,7 @@
+<nav aria-label="Language / 语言">
+  {% if language == "en" %}
+    <a lang="zh-Hans" hreflang="zh-Hans" href="{{ pathto('../zh_CN/' ~ pagename) }}">简体中文</a> · <span lang="en" aria-current="true">English</span>
+  {% else %}
+    <span lang="zh-Hans" aria-current="true">简体中文</span> · <a lang="en" hreflang="en" href="{{ pathto('../en/' ~ pagename) }}">English</a>
+  {% endif %}
+</nav>

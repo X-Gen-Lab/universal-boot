@@ -1,0 +1,39 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Universal Boot handbook\n"
+"Language: en\n"
+"PO-Revision-Date: 2026-12-03 03:13+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-UFF-Source-SHA256: 15a540bc8e8bf5e12a0387558aaf743a7c33bda638b9e2c35c9d7fbca701e113\n"
+
+msgid "从签名制品到已确认的运行镜像"
+msgstr "From a signed artifact to a confirmed running image"
+
+msgid "图中的箭头表示制品流向或由调用触发的状态迁移。图中保留主要阶段，确认结果与设备阶段分别记录。单设备与多设备路径共用同一客户端和设备事务。多设备路径还要求整机安全锁与有向无环的组件依赖图。"
+msgstr "The arrows show artifact flow and state changes triggered by calls. The diagram shows the main phases. The device records the confirmation result separately from its phase. Single-device and fleet deployments use the same client and on-device transaction. A fleet deployment also requires a safety interlock and an acyclic component dependency graph."
+
+msgid "UFI1 / UFR1 → Client.prepare() → READY → TRIAL → IDLE (CONFIRMED)"
+msgstr "UFI1 / UFR1 → Client.prepare() → READY → TRIAL → IDLE (CONFIRMED)"
+
+msgid "主机请求准备、激活和复位。应用通过自己的运行身份和自检结果，在设备上确认本次安装。最终设备阶段为 IDLE，结果为 CONFIRMED。"
+msgstr "The host requests preparation, activation and reset. The application confirms the installation on the device using its running identity and self-test result. The final device phase is IDLE and the result is CONFIRMED."
+
+msgid "设备如何跨断电恢复"
+msgstr "Recovery after power loss"
+
+msgid "设备先验证镜像签名、兼容性和安全计数器，再允许擦写相应逻辑槽。通信应答分别报告已接收与已持久化的偏移。主机重连后查询设备，按事务身份和已提交进度继续。[镜像格式](https://github.com/X-Gen-Lab/universal-boot/blob/main/src/image/README.md) · [设备事务](https://github.com/X-Gen-Lab/universal-boot/blob/main/src/update/README.md)"
+msgstr "The device validates the image signature, compatibility and security counter before permitting writes to the selected logical slot. Responses distinguish received bytes from durably committed bytes. On reconnect, the host queries the device and resumes using the transaction identity and committed progress. [Image format](https://github.com/X-Gen-Lab/universal-boot/blob/main/src/image/README.md) · [Device transaction](https://github.com/X-Gen-Lab/universal-boot/blob/main/src/update/README.md)"
+
+msgid "双页日志记录安装阶段和试运行次数。每次试启动先持久化尝试，再交接执行。Scratch Swap 与 A/B XIP 在试运行期间保留可重新验证的旧镜像。Direct 和 Staging Copy 依赖产品救援路径处理无法启动的新镜像。[策略与产品裁剪](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/profiles.md)"
+msgstr "The two-page journal records installation phases and trial attempts. Each trial attempt is committed before handoff. Scratch Swap and A/B Direct XIP preserve an old image that can be revalidated during trial. Direct and Staging Copy depend on product recovery if the new image cannot boot. [Strategies and product profiles](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/profiles.md)"
+
+msgid "谁能确认升级"
+msgstr "Who can confirm an update"
+
+msgid "APP SDK 绑定所运行镜像的槽、事务和签名身份。自检通过后，设备提交确认意图，再推进安全计数器。整机主机只在各参与者报告正确的已确认镜像后释放现场安全锁。[APP SDK](https://github.com/X-Gen-Lab/universal-boot/blob/main/include/uff/app.h) · [整机发布与恢复](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/release.md)"
+msgstr "The application SDK binds confirmation to the running slot, transaction and signed image identity. After the self-test succeeds, the device commits the confirmation intent and then advances its security counter. The fleet host releases the site safety interlock only after every participant reports the expected confirmed image. [Application SDK](https://github.com/X-Gen-Lab/universal-boot/blob/main/include/uff/app.h) · [Fleet releases and recovery](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/release.md)"
+
+msgid "可选 Stage 0 使用独立信任策略验证 Stage 1，并在确认前保留原先已确认的 Stage 1 镜像区。具体产品负责落实根代码写保护、可信调用门和单调存储。当前 STM32F407 双级参考装配演示软件保护。[Stage 0 合同](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/stage0.md)"
+msgstr "Optional Stage 0 authenticates Stage 1 with an independent trust policy and preserves the previously confirmed Stage 1 bank until confirmation. The product must provide root-code write protection, a trusted call gate and monotonic storage. The current two-stage STM32F407 reference assembly demonstrates software protection. [Stage 0 contract](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/stage0.md)"

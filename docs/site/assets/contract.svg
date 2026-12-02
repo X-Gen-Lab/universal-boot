@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="300" viewBox="0 0 780 300" role="img" aria-labelledby="title">
+  <title id="title">UFI1 / UFR1 → Client.prepare() → READY → TRIAL → IDLE (CONFIRMED)</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#30495b"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="778" height="298" rx="6" fill="#fff" stroke="#a3afb8"/>
+  <g fill="#142d40" font-family="sans-serif" font-size="16" text-anchor="middle">
+    <text x="115" y="32">universal-boot-tools</text>
+    <text x="363" y="32">universal-boot-host</text>
+    <text x="637" y="32">universal-boot</text>
+  </g>
+  <g fill="#f2f6fa" stroke="#748899">
+    <rect x="45" y="61" width="140" height="40" rx="5"/><rect x="45" y="155" width="140" height="40" rx="5"/>
+    <rect x="273" y="61" width="180" height="40" rx="5"/><rect x="283" y="155" width="160" height="40" rx="5"/>
+    <rect x="559" y="61" width="156" height="40" rx="5"/><rect x="559" y="155" width="156" height="40" rx="5"/>
+    <rect x="559" y="246" width="156" height="40" rx="5" fill="#e4f2eb"/>
+  </g>
+  <g fill="#132e44" font-family="monospace" font-size="15" text-anchor="middle">
+    <text x="115" y="86">UFI1</text><text x="115" y="180">UFR1</text>
+    <text x="363" y="86">Client.prepare()</text><text x="363" y="180">uff-fleet</text>
+    <text x="637" y="86">READY</text><text x="637" y="180">TRIAL</text><text x="637" y="271">IDLE (CONFIRMED)</text>
+  </g>
+  <g stroke="#30495b" stroke-width="1.8" fill="none" marker-end="url(#arrow)">
+    <path d="M185 81H269"/><path d="M115 101v50"/><path d="M185 175H279"/>
+    <path d="M363 155v-50"/><path d="M453 81h102"/><path d="M637 101v50"/><path d="M637 195v47"/>
+  </g>
+  <g font-family="monospace" font-size="12" fill="#264051">
+    <text x="124" y="133">uff-release</text><text x="648" y="133">ACTIVATE</text>
+    <text x="445" y="224">uff_app_confirm_running()</text>
+  </g>
+</svg>
