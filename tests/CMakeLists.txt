@@ -36,11 +36,14 @@ function(uff_python_test name)
 endfunction()
 uff_python_test(hil.contract tests/integration/hil_test.py)
 uff_python_test(config.profiles tests/integration/config_test.py)
+uff_python_test(release.attachments tests/integration/release_attachment_test.py)
 uff_python_test(image.tools -m unittest discover -s tools/image/tests -v)
 uff_python_test(host.tools -m unittest discover -s tools/update/tests -v)
 uff_python_test(sdk.relocated tests/integration/sdk_test.py
     "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}")
 if(TARGET uff_native)
+    set_property(TEST host.tools APPEND PROPERTY ENVIRONMENT
+        "UFF_NATIVE_TEST_BINARY=$<TARGET_FILE:uff_native>")
     uff_python_test(release.integration tests/integration/release_test.py
         --native $<TARGET_FILE:uff_native>)
     uff_python_test(protocol.native tests/integration/protocol_native.py

@@ -13,6 +13,7 @@ source_language: zh_CN
 
 - Native CTest、GoogleTest 和 GoogleMock 验证软件合同、错误传播与模拟掉电后的恢复。独立设备进程验证断线续传、本地应用确认和跨设备顺序。
 - 外部工程使用已安装的 CMake 包构建并运行，可以验证公共头文件、C/C++ 消费方式和目标依赖。在全新环境安装两个 wheel，可以验证独立 CLI 的版本和入口。
+- 候选发布记录两代设备、Tools 和 Host 的八种组合，附带旧事务快照、多次模拟断电、参考板几何的擦写统计及发布包峰值内存。[复现候选版本验收](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/development/candidate-qualification.md)
 - ARM ELF、BIN 和 map 关联到精确的料号、配置和工具链。QEMU 在所用 CPU 模型中检查验签和向量跳转。
 - 实板 HIL 需要板卡修订、芯片和探头身份、同一映像、受控电源及现场记录。当前物理验收状态为 `not_executed`。
 

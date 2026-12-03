@@ -44,4 +44,4 @@ cmake --install build/sdk --prefix "$PWD/build/install"
 
 仓库含 ST NUCLEO-F103RB 和 STM32F407G-DISC1 的静态配置、GNU Arm 构建、UART 救援和工厂镜像生成。板级代码由器件事实、产品分区及签名公钥装配。集成验证分别记录 Native 模型、ARM 链接、QEMU Cortex-M 跳转和物理实板。当前物理 HIL 为 `not_executed`。[参考板与 Flash 配置](boards/README.md) · [固件及工厂制品实操](examples/firmware/README.md) · [硬件验收](docs/guides/hardware-qualification.md)
 
-仓库版本取自 [VERSION](VERSION)，遵循 SemVer 2.0.0。当前版本为 `1.0.0-rc.1`。原创代码使用 [MIT](LICENSE)，第三方许可证随各自锁定的来源提供。
+仓库版本取自 [VERSION](VERSION)，遵循 SemVer 2.0.0。当前版本为 `1.0.0-rc.2`。RC1 到 RC2 的兼容验证、恢复场景及测量方法见[候选版本验收](docs/development/candidate-qualification.md)。原创代码使用 [MIT](LICENSE)，第三方许可证随各自锁定的来源提供。

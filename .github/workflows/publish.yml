@@ -59,8 +59,21 @@ jobs:
           test -s "$RUNNER_TEMP/evidence/native-debug-junit/results.xml"
           test -s "$RUNNER_TEMP/evidence/native-release-junit/results.xml"
           test -s "$RUNNER_TEMP/evidence/native-asan-junit/results.xml"
+          python3 tests/integration/check_power_histories.py "$RUNNER_TEMP/evidence/native-release-junit/power-histories.xml"
+          for report in revisions compatibility state-cost release-memory; do
+            test -s "$RUNNER_TEMP/evidence/candidate-qualification/$report.json"
+          done
+          test -n "$(find "$RUNNER_TEMP/evidence/candidate-qualification" -name '*.zip' -size +0c -print -quit)"
           find "$RUNNER_TEMP/evidence/arm-qualification" -name qualification.json -size +0c | grep -q .
           tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-qualification-$RELEASE_TAG.tar.gz" evidence
-          cd dist
-          sha256sum *.tar.gz > SHA256SUMS
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" *.tar.gz SHA256SUMS
+          python3 tools/dev/attach_release.py --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --manifest SHA256SUMS dist/*.tar.gz
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Repeat the ARM size and stack measurements
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Install and replay the actual public releases
+        run: |
+          python tests/integration/release_readback.py --tag "$RELEASE_TAG" --output-dir "$RUNNER_TEMP/readback"
+          tar -C "$RUNNER_TEMP" -czf "dist/universal-boot-readback-$RELEASE_TAG.tar.gz" readback
+          python tools/dev/attach_release.py --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --manifest SHA256SUMS-readback "dist/universal-boot-readback-$RELEASE_TAG.tar.gz"
