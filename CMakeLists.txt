@@ -16,6 +16,7 @@ add_library(uff_core STATIC
     src/storage/storage.c
     src/storage/state.c
     src/update/update.c
+    src/update/invariant.c
     src/install/install.c
     src/boot/boot.c
     src/stage0/stage0.c

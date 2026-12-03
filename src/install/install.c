@@ -111,29 +111,35 @@ static uff_status_t installed(uff_engine_t* e) {
     uff_update_status_t* s = &e->status;
     bool reverting = s->phase == UFF_PHASE_REVERTING;
     uff_image_t image;
-    const uint8_t* id = reverting ? e->confirmed_digest : e->candidate_digest;
-    uff_status_t r =
-        uff_tx_verify(e, UFF_SLOT_PRIMARY, UFF_SLOT_PRIMARY, id, &image);
+    uff_status_t r = reverting
+                         ? uff_tx_verify(e, UFF_SLOT_PRIMARY, UFF_SLOT_PRIMARY,
+                                         e->confirmed_digest, &image)
+                         : uff_tx_verify_candidate(e, UFF_SLOT_PRIMARY, &image);
+    if (r != UFF_OK && !uff_tx_invalid_image(r)) {
+        return r;
+    }
+    const uff_slot_role_t previous = s->confirmed_slot;
     if (e->config->strategy == UFF_INSTALL_SWAP && s->has_confirmed) {
         s->confirmed_slot = reverting ? UFF_SLOT_PRIMARY : UFF_SLOT_SECONDARY;
     }
     if (r != UFF_OK) {
-        if (!uff_tx_invalid_image(r)) {
+        if (!reverting) {
+            r = uff_tx_fallback(e);
+            if (r != UFF_OK && e->open) {
+                /* A transient read of the fallback left no new checkpoint. */
+                s->confirmed_slot = previous;
+            }
             return r;
         }
-        if (!reverting) {
-            return uff_tx_fallback(e);
-        }
-        s->phase = UFF_PHASE_RECOVERY;
         s->last_result = UFF_RESULT_FAILED;
         s->has_confirmed = false;
-    } else if (reverting) {
-        s->phase = UFF_PHASE_IDLE;
-        s->last_result = UFF_RESULT_ROLLED_BACK;
-    } else {
-        s->phase = UFF_PHASE_TRIAL;
+        return uff_tx_move(e, UFF_PHASE_RECOVERY);
     }
-    return uff_tx_save(e);
+    if (reverting) {
+        s->last_result = UFF_RESULT_ROLLED_BACK;
+        return uff_tx_move(e, UFF_PHASE_IDLE);
+    }
+    return uff_tx_move(e, UFF_PHASE_TRIAL);
 }
 
 uff_status_t uff_tx_install_step(uff_engine_t* e) {
@@ -162,8 +168,7 @@ uff_status_t uff_tx_install_step(uff_engine_t* e) {
     if (!e->source_checked && s->phase == UFF_PHASE_INSTALLING &&
         (!swap || (off == 0 && e->swap_step < 2))) {
         uff_image_t image;
-        r = uff_tx_verify(e, UFF_SLOT_SECONDARY, UFF_SLOT_PRIMARY,
-                          e->candidate_digest, &image);
+        r = uff_tx_verify_candidate(e, UFF_SLOT_SECONDARY, &image);
         if (r != UFF_OK && !uff_tx_invalid_image(r)) {
             return r;
         }
@@ -184,9 +189,9 @@ uff_status_t uff_tx_install_step(uff_engine_t* e) {
                 }
                 s->has_confirmed = r == UFF_OK;
             }
-            s->phase = s->has_confirmed ? UFF_PHASE_IDLE : UFF_PHASE_RECOVERY;
             s->last_result = UFF_RESULT_FAILED;
-            return uff_tx_save(e);
+            return uff_tx_move(e, s->has_confirmed ? UFF_PHASE_IDLE
+                                                   : UFF_PHASE_RECOVERY);
         }
         e->source_checked = true;
     }

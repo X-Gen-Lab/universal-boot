@@ -7,6 +7,7 @@
 #include "uff/boot.h"
 #include "update_vectors.h"
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -16,6 +17,10 @@
 #include <random>
 #include <set>
 #include <vector>
+
+extern "C" {
+#include "../../src/update/internal.h"
+}
 
 namespace {
 class Update : public ::testing::Test {
@@ -136,6 +141,191 @@ TEST_F(Update, DamagedJournalCannotBeTreatedAsFactoryErased) {
     EXPECT_FALSE(engine.open);
     EXPECT_EQ(flash.programmed_bytes, 0u);
 }
+TEST_F(Update, ValidJournalChecksumCannotCommitAnIncompleteReadyState) {
+    open(UFF_INSTALL_COPY);
+    ASSERT_EQ(uff_update_begin(&engine, 1, kNew, sizeof kNew), UFF_OK);
+    std::array<uint8_t, UFF_STATE_MAX_PAYLOAD> record{};
+    size_t length = 0;
+    uint64_t seq = 0;
+    ASSERT_EQ(
+        uff_state_load(&cfg.state, record.data(), record.size(), &length, &seq),
+        UFF_OK);
+    constexpr size_t utx1_phase = 84;
+    ASSERT_GT(length, utx1_phase);
+    ASSERT_EQ(record[utx1_phase], UFF_PHASE_DOWNLOADING);
+    record[utx1_phase] = UFF_PHASE_READY;
+    ASSERT_EQ(uff_state_store(&cfg.state, record.data(), length), UFF_OK);
+
+    const auto before = bytes;
+    const auto fences = flash.sync_count;
+    EXPECT_EQ(uff_engine_open(&engine, &cfg), UFF_ERR_FORMAT);
+    EXPECT_FALSE(engine.open);
+    EXPECT_EQ(uff_engine_step(&engine), UFF_ERR_STATE);
+    EXPECT_EQ(bytes, before);
+    EXPECT_EQ(flash.sync_count, fences);
+}
+
+TEST_F(Update, InconsistentReceiveProgressIsRejectedBeforeEraseOrCheckpoint) {
+    open(UFF_INSTALL_DIRECT);
+    auto data = image(2);
+    ASSERT_EQ(uff_update_begin(&engine, 1, kNew, sizeof kNew), UFF_OK);
+    const auto before = bytes;
+    const auto erases = flash.erased_bytes;
+    const auto writes = flash.programmed_bytes;
+    engine.status.install_offset = 1;  // Model a damaged RAM mirror.
+    EXPECT_NE(uff_update_write(&engine, 1, 0, data.data(), data.size()),
+              UFF_OK);
+    EXPECT_FALSE(engine.open);
+    EXPECT_EQ(flash.erased_bytes, erases);
+    EXPECT_EQ(flash.programmed_bytes, writes);
+    EXPECT_EQ(bytes, before);
+    open(UFF_INSTALL_DIRECT);
+    EXPECT_EQ(engine.status.phase, UFF_PHASE_DOWNLOADING);
+    EXPECT_EQ(engine.status.durable_offset, 0u);
+}
+
+TEST_F(Update, InvalidProposedCheckpointKeepsThePreviousCommittedState) {
+    open(UFF_INSTALL_DIRECT);
+    ASSERT_EQ(uff_update_begin(&engine, 1, kNew, sizeof kNew), UFF_OK);
+    engine.status.durable_offset = engine.status.received_offset = 1;
+    const auto before = bytes;
+    const auto fences = flash.sync_count;
+    EXPECT_EQ(uff_update_abort(&engine, 1), UFF_ERR_FORMAT);
+    EXPECT_FALSE(engine.open);
+    EXPECT_EQ(bytes, before);
+    EXPECT_EQ(flash.sync_count, fences);
+    open(UFF_INSTALL_DIRECT);
+    EXPECT_EQ(engine.status.phase, UFF_PHASE_DOWNLOADING);
+    EXPECT_EQ(engine.status.durable_offset, 0u);
+    engine.status.total_size = UFF_IMAGE_MIN_ENVELOPE;
+    EXPECT_EQ(uff_update_abort(&engine, 1), UFF_ERR_FORMAT);
+    EXPECT_EQ(bytes, before);
+}
+
+TEST_F(Update, ReadyImageMustMatchTheImmutableFactsOfItsTransaction) {
+    open(UFF_INSTALL_COPY);
+    factory();
+    receive(image(2), 2);
+    const auto before = bytes;
+    --engine.status.total_size;
+    engine.status.durable_offset = engine.status.received_offset =
+        engine.status.total_size;
+    EXPECT_EQ(uff_update_activate(&engine, 2), UFF_ERR_FORMAT);
+    EXPECT_EQ(bytes, before);
+    open(UFF_INSTALL_COPY);
+    ++engine.candidate_counter;
+    EXPECT_EQ(uff_update_activate(&engine, 2), UFF_ERR_FORMAT);
+    EXPECT_EQ(bytes, before);
+    open(UFF_INSTALL_COPY);
+    EXPECT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+}
+
+TEST_F(Update, FactoryImageCanExceedTheCopyStagingCapacity) {
+    part[3].size = sectors[4];
+    open(UFF_INSTALL_COPY);
+    factory();
+    open(UFF_INSTALL_COPY);
+    EXPECT_GT(engine.status.total_size, part[3].size);
+    uff_boot_target_t running{};
+    EXPECT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    EXPECT_FALSE(running.trial);
+}
+
+TEST_F(Update, XipImageCanFillItsLargerSecondaryExecutionSlot) {
+    auto geometry = sectors;
+    geometry[2] = 640;
+    geometry[3] = 384;
+    ASSERT_EQ(uff_flash_model_init(&flash, bytes.data(), bytes.size(),
+                                   geometry.data(), geometry.size(), 8, 0xff,
+                                   nullptr),
+              UFF_OK);
+    flash.device.info.memory_mapped = flash.device.info.executable = true;
+    part[2].size = geometry[2];
+    open(UFF_INSTALL_XIP);
+    factory();
+    auto next = image(2);
+    ASSERT_GT(next.size(), part[2].size);
+    receive(next, 2);
+    open(UFF_INSTALL_XIP);
+    ASSERT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+    uff_boot_target_t running{};
+    ASSERT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    EXPECT_EQ(running.slot, UFF_SLOT_SECONDARY);
+    ASSERT_EQ(uff_boot_confirm(&engine, &running), UFF_OK);
+    open(UFF_INSTALL_XIP);
+    EXPECT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    EXPECT_FALSE(running.trial);
+}
+
+TEST_F(Update, PreviousTrialDebitsSurviveASmallerProductRetryBudget) {
+    open(UFF_INSTALL_XIP);
+    factory();
+    receive(image(2), 2);
+    ASSERT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+    uff_boot_target_t running{};
+    ASSERT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    ASSERT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    cfg.max_attempts = 1;
+    open(UFF_INSTALL_XIP);
+    ASSERT_EQ(uff_boot_select(&engine, &running), UFF_ERR_AGAIN);
+    ASSERT_EQ(uff_boot_select(&engine, &running), UFF_OK);
+    EXPECT_FALSE(running.trial);
+    EXPECT_EQ(engine.status.last_result, UFF_RESULT_ROLLED_BACK);
+}
+
+TEST_F(Update, FailedSwapCanRetainItsFirstScratchStepInATerminalSnapshot) {
+    open(UFF_INSTALL_SWAP);
+    factory();
+    receive(image(2), 2);
+    ASSERT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+    ASSERT_EQ(uff_engine_step(&engine), UFF_ERR_AGAIN);
+    ASSERT_EQ(engine.swap_step, 1u);
+    ASSERT_EQ(uff_flash_model_corrupt(&flash, part[3].offset + sizeof kNew, 1),
+              UFF_OK);
+    open(UFF_INSTALL_SWAP);
+    settle();
+    ASSERT_EQ(engine.status.last_result, UFF_RESULT_FAILED);
+    open(UFF_INSTALL_SWAP);
+    EXPECT_EQ(engine.status.phase, UFF_PHASE_IDLE);
+    uff_boot_target_t old{};
+    ASSERT_EQ(uff_boot_select(&engine, &old), UFF_OK);
+    EXPECT_STREQ(old.image.version, "1.1.0");
+}
+
+TEST_F(Update, UncertainFinalReadCanRetryTheSameSwapWithoutAnotherErase) {
+    using Entry = ::testing::MockFunction<uff_status_t()>;
+    open(UFF_INSTALL_SWAP);
+    factory();
+    receive(image(2), 2);
+    ASSERT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+    while (engine.status.install_offset < part[2].size) {
+        ASSERT_EQ(uff_engine_step(&engine), UFF_ERR_AGAIN);
+    }
+    EXPECT_GT(engine.status.install_offset, engine.status.total_size);
+    Entry entry;
+    cfg.entry_context = &entry;
+    cfg.validate_entry = [](void* ctx, const uff_partition_t*,
+                            const uff_image_t*) {
+        return static_cast<Entry*>(ctx)->Call();
+    };
+    open(UFF_INSTALL_SWAP);
+    EXPECT_CALL(entry, Call()).WillOnce(::testing::Return(UFF_ERR_IO));
+    const auto before = bytes;
+    EXPECT_EQ(uff_engine_step(&engine), UFF_ERR_IO);
+    EXPECT_EQ(engine.status.confirmed_slot, UFF_SLOT_PRIMARY);
+    EXPECT_EQ(bytes, before);
+    EXPECT_CALL(entry, Call())
+        .WillOnce(::testing::Return(UFF_ERR_COMPAT))
+        .WillOnce(::testing::Return(UFF_ERR_IO));
+    EXPECT_EQ(uff_engine_step(&engine), UFF_ERR_IO);
+    EXPECT_EQ(engine.status.confirmed_slot, UFF_SLOT_PRIMARY);
+    EXPECT_EQ(bytes, before);
+    EXPECT_CALL(entry, Call()).WillOnce(::testing::Return(UFF_OK));
+    EXPECT_EQ(uff_engine_step(&engine), UFF_OK);
+    EXPECT_EQ(engine.status.phase, UFF_PHASE_TRIAL);
+    EXPECT_EQ(engine.status.confirmed_slot, UFF_SLOT_SECONDARY);
+}
+
 TEST_F(Update, InvalidEnvelopeCannotEraseOrInitializeAnApplication) {
     const auto product = cfg.policy.product_id;
     cfg.policy.product_id = product + 1;
@@ -239,6 +429,44 @@ TEST_F(Update, AppStagedImageIsRecheckedAtActivationAndEachBoot) {
 
 class StrategyTest : public Update,
                      public ::testing::WithParamInterface<uff_strategy_t> {};
+
+TEST_P(StrategyTest, TransitionTableRejectsStrategyMismatchesBeforeCommit) {
+    const auto strategy = GetParam();
+    open(strategy);
+    receive(image(2), 1);
+    const auto before = bytes;
+    const auto erases = flash.erased_bytes;
+    const auto writes = flash.programmed_bytes;
+    const auto fences = flash.sync_count;
+
+    // Operations assemble the proposed fields before requesting a phase edge.
+    // Exercise the commit gate itself in addition to the public lifecycle.
+    auto reject = [&](uff_phase_t from, uff_phase_t to) {
+        SCOPED_TRACE(::testing::Message() << from << " -> " << to);
+        open(strategy);
+        engine.status.phase = from;
+        EXPECT_EQ(uff_tx_move(&engine, to), UFF_ERR_STATE);
+        EXPECT_FALSE(engine.open);
+        EXPECT_EQ(bytes, before);
+        EXPECT_EQ(flash.erased_bytes, erases);
+        EXPECT_EQ(flash.programmed_bytes, writes);
+        EXPECT_EQ(flash.sync_count, fences);
+    };
+    if (strategy == UFF_INSTALL_DIRECT) {
+        reject(UFF_PHASE_IDLE, UFF_PHASE_READY);
+        reject(UFF_PHASE_RECOVERY, UFF_PHASE_READY);
+    }
+    if (strategy == UFF_INSTALL_COPY || strategy == UFF_INSTALL_SWAP) {
+        reject(UFF_PHASE_READY, UFF_PHASE_TRIAL);
+    } else {
+        reject(UFF_PHASE_READY, UFF_PHASE_INSTALLING);
+        reject(UFF_PHASE_INSTALLING, UFF_PHASE_TRIAL);
+    }
+    if (strategy != UFF_INSTALL_SWAP) {
+        reject(UFF_PHASE_TRIAL, UFF_PHASE_REVERTING);
+    }
+    reject(UFF_PHASE_CONFIRMING, UFF_PHASE_REVERTING);
+}
 
 TEST_P(StrategyTest, SelfTestCommitsOnlyRunningIdentityAndRaisesFloor) {
     open(GetParam());

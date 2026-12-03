@@ -13,7 +13,7 @@
 
 #include <string.h>
 
-enum { SIGNATURE_SIZE = 64, VERSION_TLV = 0x8001, MIN_BOOT_TLV = 0x8002 };
+enum { VERSION_TLV = 0x8001, MIN_BOOT_TLV = 0x8002 };
 
 static uint16_t le16(const uint8_t* p) {
     return (uint16_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8));
@@ -46,7 +46,7 @@ uff_status_t uff_image_envelope_size(const uint8_t* header, size_t length,
         return UFF_ERR_FORMAT;
     }
     uint32_t extent = le32(header + 8);
-    if (extent < UFF_IMAGE_FIXED_HEADER + SIGNATURE_SIZE ||
+    if (extent < UFF_IMAGE_FIXED_HEADER + UFF_IMAGE_SIGNATURE_SIZE ||
         extent > UFF_IMAGE_MAX_ENVELOPE) {
         return UFF_ERR_FORMAT;
     }
@@ -148,7 +148,7 @@ static uff_status_t authenticate(const uff_image_policy_t* policy,
     br_ec_public_key pk = {BR_EC_secp256r1, point, sizeof(point)};
     return br_ecdsa_i31_vrfy_raw(&br_ec_p256_m31, info->manifest_digest,
                                  sizeof(info->manifest_digest), &pk, signature,
-                                 SIGNATURE_SIZE)
+                                 UFF_IMAGE_SIGNATURE_SIZE)
                ? UFF_OK
                : UFF_ERR_AUTH;
 }
@@ -169,7 +169,7 @@ uff_status_t uff_image_preflight(const uff_image_policy_t* policy,
     if (length != parsed.envelope_size) {
         return UFF_ERR_FORMAT;
     }
-    size_t signed_size = length - SIGNATURE_SIZE;
+    size_t signed_size = length - UFF_IMAGE_SIGNATURE_SIZE;
     result = decode_manifest(envelope, signed_size, &parsed);
     if (result != UFF_OK) {
         return result;
