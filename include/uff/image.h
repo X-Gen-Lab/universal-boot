@@ -18,6 +18,10 @@ extern "C" {
 #endif
 
 #define UFF_IMAGE_FIXED_HEADER 96u
+#define UFF_IMAGE_SIGNATURE_SIZE 64u
+/* Two mandatory TLVs each carry at least the five-byte SemVer "0.0.0". */
+#define UFF_IMAGE_MIN_ENVELOPE                                                 \
+    (UFF_IMAGE_FIXED_HEADER + UFF_IMAGE_SIGNATURE_SIZE + 2u * (4u + 5u))
 #define UFF_IMAGE_MAX_ENVELOPE 1024u
 #define UFF_IMAGE_DIGEST_SIZE 32u
 #define UFF_IMAGE_VERSION_MAX 63u

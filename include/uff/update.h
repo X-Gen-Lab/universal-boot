@@ -86,7 +86,8 @@ typedef struct {
     bool recovery_requested;
 } uff_update_status_t;
 
-/** Caller-owned persistent snapshot mirror and transient I/O scratch. */
+/** Caller-allocated state. Only the engine may modify the mirror and scratch.
+ */
 typedef struct {
     const uff_engine_config_t* config;
     const uff_partition_t* slots[2];
@@ -105,7 +106,8 @@ typedef struct {
 /**
  * \brief           Validate the board layout and recover committed progress.
  * \details         Erased journals start unenrolled. Corrupt journals fail
- *                  closed. Treat storage mutation failures as requiring open
+ *                  closed, including a committed record with inconsistent
+ * phase, slot or progress. Treat storage mutation failures as requiring open
  *                  again, as their durable outcome may be uncertain. One
  *                  owner must serialize engine calls and its storage ports.
  */

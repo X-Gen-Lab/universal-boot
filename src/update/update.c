@@ -48,13 +48,20 @@ static void bind_config(const uff_engine_t* e, uint8_t* data) {
 
 uff_status_t uff_tx_mutation(uff_engine_t* e, uff_status_t result) {
     if (result != UFF_OK) {
-        /* An error can mean the marker reached durable media before reset. */
+        /* A failed update can leave proposed RAM fields ahead of durable media.
+         */
         e->open = false;
     }
     return result;
 }
 
 uff_status_t uff_tx_save(uff_engine_t* e) {
+    uff_status_t checked = uff_tx_validate_state(e);
+    if (checked != UFF_OK) {
+        /* RAM already describes the proposed commit. Recover its predecessor.
+         */
+        return uff_tx_mutation(e, checked);
+    }
     uint8_t b[UFF_SNAPSHOT_SIZE] = {0};
     const uff_update_status_t* s = &e->status;
     memcpy(b, "UTX1", 4);
@@ -121,14 +128,7 @@ static uff_status_t load_state(uff_engine_t* e) {
     e->candidate_counter = (uint32_t)get_le(b + 132, 4);
     memcpy(e->candidate_digest, b + 136, UFF_IMAGE_DIGEST_SIZE);
     memcpy(e->confirmed_digest, b + 168, UFF_IMAGE_DIGEST_SIZE);
-    const uff_partition_t* target = e->slots[s->download_slot];
-    if (target == NULL || s->total_size > target->size ||
-        s->durable_offset > s->total_size ||
-        s->install_offset > e->slots[0]->size ||
-        (s->has_confirmed && e->slots[s->confirmed_slot] == NULL)) {
-        return UFF_ERR_FORMAT;
-    }
-    return UFF_OK;
+    return uff_tx_validate_state(e);
 }
 
 uff_status_t uff_tx_check_floor(const uff_engine_t* e, uint32_t* value) {
@@ -318,6 +318,11 @@ static uff_status_t counter_capacity(const uff_engine_t* e,
 uff_status_t uff_tx_verify(const uff_engine_t* e, uff_slot_role_t stored,
                            uff_slot_role_t executing, const uint8_t* identity,
                            uff_image_t* image) {
+    if ((unsigned)stored > UFF_SLOT_SECONDARY ||
+        (unsigned)executing > UFF_SLOT_SECONDARY || !e->slots[stored] ||
+        !e->slots[executing]) {
+        return UFF_ERR_FORMAT;
+    }
     uint8_t prefix[UFF_IMAGE_FIXED_HEADER];
     uint32_t envelope;
     uff_image_policy_t policy;
@@ -345,6 +350,23 @@ uff_status_t uff_tx_verify(const uff_engine_t* e, uff_slot_role_t stored,
     return r;
 }
 
+static bool same_description(const uff_engine_t* e, const uff_image_t* image) {
+    return e->status.total_size ==
+               (uint64_t)image->envelope_size + image->payload_size &&
+           e->candidate_counter == image->security_counter;
+}
+
+uff_status_t uff_tx_verify_candidate(const uff_engine_t* e,
+                                     uff_slot_role_t stored,
+                                     uff_image_t* image) {
+    uff_status_t r = uff_tx_verify(e, stored, uff_tx_execution(e),
+                                   e->candidate_digest, image);
+    if (r == UFF_OK && !same_description(e, image)) {
+        return UFF_ERR_FORMAT;
+    }
+    return r;
+}
+
 static uff_status_t admit(uff_engine_t* e, uint64_t id, uff_slot_role_t slot,
                           const uff_image_t* image, bool staged) {
     uff_update_status_t* s = &e->status;
@@ -358,10 +380,12 @@ static uff_status_t admit(uff_engine_t* e, uint64_t id, uff_slot_role_t slot,
              s->last_result != UFF_RESULT_CONFIRMED)) {
             return UFF_ERR_CONFLICT;
         }
+        if (!same_description(e, image)) {
+            return UFF_ERR_FORMAT;
+        }
         if (staged && s->phase == UFF_PHASE_DOWNLOADING) {
-            s->phase = UFF_PHASE_READY;
             s->durable_offset = s->received_offset = s->total_size;
-            return uff_tx_save(e);
+            return uff_tx_move(e, UFF_PHASE_READY);
         }
         return UFF_OK;
     }
@@ -374,7 +398,6 @@ static uff_status_t admit(uff_engine_t* e, uint64_t id, uff_slot_role_t slot,
     if (total > e->slots[slot]->size || total > exec->size) {
         return UFF_ERR_CAPACITY;
     }
-    s->phase = staged ? UFF_PHASE_READY : UFF_PHASE_DOWNLOADING;
     s->transaction_id = id;
     s->download_slot = slot;
     s->total_size = total;
@@ -389,7 +412,7 @@ static uff_status_t admit(uff_engine_t* e, uint64_t id, uff_slot_role_t slot,
     e->swap_step = 0;
     e->candidate_counter = image->security_counter;
     memcpy(e->candidate_digest, image->manifest_digest, UFF_IMAGE_DIGEST_SIZE);
-    return uff_tx_save(e);
+    return uff_tx_move(e, staged ? UFF_PHASE_READY : UFF_PHASE_DOWNLOADING);
 }
 
 uff_status_t uff_update_begin(uff_engine_t* e, uint64_t id,
@@ -397,6 +420,10 @@ uff_status_t uff_update_begin(uff_engine_t* e, uint64_t id,
     if (e == NULL || !e->open || envelope == NULL ||
         length > UFF_IMAGE_MAX_ENVELOPE) {
         return UFF_ERR_ARGUMENT;
+    }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
     }
     uff_slot_role_t slot = id != 0 && id == e->status.transaction_id
                                ? e->status.download_slot
@@ -422,6 +449,10 @@ uff_status_t uff_update_set_pending(uff_engine_t* e, uint64_t id,
     }
     if (e->config->strategy == UFF_INSTALL_DIRECT) {
         return UFF_ERR_UNSUPPORTED;
+    }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
     }
     const uff_update_status_t* state = &e->status;
     if (id == 0 || id < state->transaction_id) {
@@ -556,6 +587,10 @@ uff_status_t uff_update_write(uff_engine_t* e, uint64_t id, uint64_t off,
     if (off > s->total_size || len > s->total_size - off) {
         return UFF_ERR_RANGE;
     }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
+    }
     const uff_partition_t* p = e->slots[s->download_slot];
     if (off < s->received_offset) {
         return duplicate(e, p, off, data, len);
@@ -569,10 +604,10 @@ uff_status_t uff_update_write(uff_engine_t* e, uint64_t id, uint64_t off,
         if (r != UFF_OK) {
             return r;
         }
+        if (sector.offset != s->durable_offset) {
+            return uff_tx_mutation(e, UFF_ERR_FORMAT);
+        }
         if (off == s->durable_offset) {
-            if (off != sector.offset) {
-                return UFF_ERR_FORMAT;
-            }
             r = uff_tx_mutation(e, uff_partition_erase(p, off, sector.size));
             if (r != UFF_OK) {
                 return r;
@@ -615,13 +650,11 @@ uff_status_t uff_update_end(uff_engine_t* e, uint64_t id) {
     }
     uff_image_t image;
     uff_status_t r =
-        uff_tx_verify(e, e->status.download_slot, uff_tx_execution(e),
-                      e->candidate_digest, &image);
+        uff_tx_verify_candidate(e, e->status.download_slot, &image);
     if (r != UFF_OK) {
         return r;
     }
-    e->status.phase = UFF_PHASE_READY;
-    return uff_tx_save(e);
+    return uff_tx_move(e, UFF_PHASE_READY);
 }
 
 uff_status_t uff_update_activate(uff_engine_t* e, uint64_t id) {
@@ -640,17 +673,14 @@ uff_status_t uff_update_activate(uff_engine_t* e, uint64_t id) {
     }
     uff_image_t image;
     uff_status_t r =
-        uff_tx_verify(e, e->status.download_slot, uff_tx_execution(e),
-                      e->candidate_digest, &image);
+        uff_tx_verify_candidate(e, e->status.download_slot, &image);
     if (r != UFF_OK) {
         return r;
     }
     e->source_checked = false;
-    e->status.phase = e->config->strategy == UFF_INSTALL_COPY ||
-                              e->config->strategy == UFF_INSTALL_SWAP
-                          ? UFF_PHASE_INSTALLING
-                          : UFF_PHASE_TRIAL;
-    return uff_tx_save(e);
+    const bool copy = e->config->strategy == UFF_INSTALL_COPY ||
+                      e->config->strategy == UFF_INSTALL_SWAP;
+    return uff_tx_move(e, copy ? UFF_PHASE_INSTALLING : UFF_PHASE_TRIAL);
 }
 
 uff_status_t uff_update_abort(uff_engine_t* e, uint64_t id) {
@@ -665,14 +695,17 @@ uff_status_t uff_update_abort(uff_engine_t* e, uint64_t id) {
         return UFF_ERR_STATE;
     }
     e->status.last_result = UFF_RESULT_ABORTED;
-    e->status.phase =
-        e->status.has_confirmed ? UFF_PHASE_IDLE : UFF_PHASE_RECOVERY;
-    return uff_tx_save(e);
+    return uff_tx_move(e, e->status.has_confirmed ? UFF_PHASE_IDLE
+                                                  : UFF_PHASE_RECOVERY);
 }
 
 uff_status_t uff_engine_step(uff_engine_t* e) {
     if (e == NULL || !e->open) {
         return UFF_ERR_STATE;
+    }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
     }
     switch (e->status.phase) {
         case UFF_PHASE_INSTALLING:

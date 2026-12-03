@@ -25,7 +25,6 @@ uff_status_t uff_boot_enroll_factory(uff_engine_t* e, uint64_t id) {
         return r;
     }
     uff_update_status_t* s = &e->status;
-    s->phase = UFF_PHASE_TRIAL;
     s->transaction_id = id;
     s->download_slot = UFF_SLOT_PRIMARY;
     s->total_size = (uint64_t)image.envelope_size + image.payload_size;
@@ -33,7 +32,7 @@ uff_status_t uff_boot_enroll_factory(uff_engine_t* e, uint64_t id) {
     s->recovery_requested = false;
     e->candidate_counter = image.security_counter;
     memcpy(e->candidate_digest, image.manifest_digest, UFF_IMAGE_DIGEST_SIZE);
-    return uff_tx_save(e);
+    return uff_tx_move(e, UFF_PHASE_TRIAL);
 }
 
 bool uff_tx_invalid_image(uff_status_t r) {
@@ -66,8 +65,11 @@ uff_status_t uff_boot_get_confirmed(const uff_engine_t* e, uff_image_t* image) {
                                ? s->confirmed_slot
                                : UFF_SLOT_PRIMARY;
     uff_image_t verified;
-    uff_status_t r = uff_tx_verify(e, s->confirmed_slot, exec,
-                                   e->confirmed_digest, &verified);
+    uff_status_t r =
+        s->phase == UFF_PHASE_IDLE && s->last_result == UFF_RESULT_CONFIRMED
+            ? uff_tx_verify_candidate(e, s->confirmed_slot, &verified)
+            : uff_tx_verify(e, s->confirmed_slot, exec, e->confirmed_digest,
+                            &verified);
     if (r == UFF_OK) {
         *image = verified;
     }
@@ -93,21 +95,18 @@ uff_status_t uff_tx_fallback(uff_engine_t* e) {
                 }
                 s->install_offset = 0;
                 e->swap_step = 0;
-                s->phase = UFF_PHASE_REVERTING;
-            } else {
-                s->phase = UFF_PHASE_IDLE;
-                s->last_result = UFF_RESULT_ROLLED_BACK;
+                return uff_tx_move(e, UFF_PHASE_REVERTING);
             }
-            return uff_tx_save(e);
+            s->last_result = UFF_RESULT_ROLLED_BACK;
+            return uff_tx_move(e, UFF_PHASE_IDLE);
         }
         if (!uff_tx_invalid_image(r)) {
             return r;
         }
     }
-    s->phase = UFF_PHASE_RECOVERY;
     s->has_confirmed = false;
     s->last_result = UFF_RESULT_FAILED;
-    return uff_tx_save(e);
+    return uff_tx_move(e, UFF_PHASE_RECOVERY);
 }
 
 uff_status_t uff_boot_request_rollback(uff_engine_t* e) {
@@ -133,6 +132,10 @@ uff_status_t uff_boot_select(uff_engine_t* e, uff_boot_target_t* out) {
     if (e == NULL || !e->open || out == NULL) {
         return UFF_ERR_ARGUMENT;
     }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
+    }
     const uff_update_status_t* s = &e->status;
     if (s->phase == UFF_PHASE_INSTALLING || s->phase == UFF_PHASE_REVERTING ||
         s->phase == UFF_PHASE_CONFIRMING) {
@@ -148,8 +151,7 @@ uff_status_t uff_boot_select(uff_engine_t* e, uff_boot_target_t* out) {
         next.slot = uff_tx_execution(e);
         uff_status_t r = UFF_ERR_STATE;
         if (s->attempts < e->config->max_attempts) {
-            r = uff_tx_verify(e, next.slot, next.slot, e->candidate_digest,
-                              &next.image);
+            r = uff_tx_verify_candidate(e, next.slot, &next.image);
             if (r == UFF_OK) {
                 ++e->status.attempts;
                 r = uff_tx_save(e);
@@ -176,23 +178,19 @@ uff_status_t uff_boot_select(uff_engine_t* e, uff_boot_target_t* out) {
 uff_status_t uff_tx_finish_confirmation(uff_engine_t* e) {
     uff_image_t image;
     uff_slot_role_t exec = uff_tx_execution(e);
-    uff_status_t r = uff_tx_verify(e, exec, exec, e->candidate_digest, &image);
+    uff_status_t r = uff_tx_verify_candidate(e, exec, &image);
     if (r != UFF_OK) {
         if (uff_tx_invalid_image(r)) {
             /* The irreversible floor might already have advanced. No trial
              * rollback may be assumed safe after entering CONFIRMING. */
-            e->status.phase = UFF_PHASE_RECOVERY;
             e->status.has_confirmed = false;
             e->status.last_result = UFF_RESULT_FAILED;
-            uff_status_t saved = uff_tx_save(e);
+            uff_status_t saved = uff_tx_move(e, UFF_PHASE_RECOVERY);
             if (saved != UFF_OK) {
                 return saved;
             }
         }
         return r;
-    }
-    if (image.security_counter != e->candidate_counter) {
-        return UFF_ERR_FORMAT;
     }
     const uff_floor_t* floor = e->config->floor;
     if (floor != NULL) {
@@ -217,10 +215,9 @@ uff_status_t uff_tx_finish_confirmation(uff_engine_t* e) {
     e->status.security_floor = image.security_counter;
     e->status.has_confirmed = true;
     e->status.confirmed_slot = exec;
-    e->status.phase = UFF_PHASE_IDLE;
     e->status.last_result = UFF_RESULT_CONFIRMED;
     memcpy(e->confirmed_digest, e->candidate_digest, UFF_IMAGE_DIGEST_SIZE);
-    return uff_tx_save(e);
+    return uff_tx_move(e, UFF_PHASE_IDLE);
 }
 
 uff_status_t uff_boot_confirm(uff_engine_t* e, const uff_boot_target_t* run) {
@@ -231,13 +228,16 @@ uff_status_t uff_boot_confirm(uff_engine_t* e, const uff_boot_target_t* run) {
                UFF_IMAGE_DIGEST_SIZE) != 0) {
         return UFF_ERR_CONFLICT;
     }
+    uff_status_t checked = uff_tx_check_live(e);
+    if (checked != UFF_OK) {
+        return checked;
+    }
     if (e->status.phase == UFF_PHASE_IDLE &&
         e->status.last_result == UFF_RESULT_CONFIRMED) {
         return UFF_OK;
     }
     if (e->status.phase == UFF_PHASE_TRIAL && e->status.attempts > 0) {
-        e->status.phase = UFF_PHASE_CONFIRMING;
-        uff_status_t r = uff_tx_save(e);
+        uff_status_t r = uff_tx_move(e, UFF_PHASE_CONFIRMING);
         if (r != UFF_OK) {
             return r;
         }
