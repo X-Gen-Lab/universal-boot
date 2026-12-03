@@ -79,6 +79,8 @@ python3 tools/hil/qualify.py run --station "$STATION_JSON" \
 
 ## RC2 板级工单
 
+[恢复场景与 21 条工单对照](hil-coverage.md)列出每种装配可执行的窗口、还需增加的触发点，以及 APP 和 Stage 0 分别需要采集的证据。
+
 运行 APP 工单时在上述 `run` 命令中用 `--work-order ID` 指定试验，工单定义对应的 `case` 和 `expect`。指定不同工单时使用新的输出目录。工站从已验证的工厂包中提取可自检的旧 APP 供 Direct 救援，记录其大小、SHA-256 和签名 manifest 摘要。用独立签名的试运行失败样件耗尽看门狗重试次数。
 
 | 装配 | 工单 | 判读与归档 |

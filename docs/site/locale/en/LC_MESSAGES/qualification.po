@@ -6,7 +6,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-UFF-Source-SHA256: 9a7498da0c9df266d8642e8f6298479ca2a706e497e20020bbcde22ed35be011\n"
+"X-UFF-Source-SHA256: 50978167767949a6badaf7d84771edb387b6bc558f16d18dd262cdcecb7c0219\n"
 
 msgid "开发和验收"
 msgstr "Development and qualification"
@@ -34,3 +34,6 @@ msgstr "Before production, qualify electrical power cuts, the watchdog, physical
 
 msgid "候选发布记录两代设备、Tools 和 Host 的八种组合，附带旧事务快照、多次模拟断电、参考板几何的擦写统计及发布包峰值内存。[复现候选版本验收](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/development/candidate-qualification.md)"
 msgstr "Candidate releases exercise all eight combinations of two device, Tools and Host generations. Records include previous transaction snapshots, repeated simulated power cuts, erase counts for the reference flash geometries and peak memory for package creation. [Reproduce candidate qualification](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/development/candidate-qualification.md)"
+
+msgid "三种参考装配列出 17 条 APP 工单和 4 条独立 Stage 0 工单。安排现场试验时，对照每个恢复场景所需的触发、观测接口与验收记录。[逐项工单对照](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hil-coverage.md)"
+msgstr "The three reference assemblies define 17 application work orders and four independent Stage 0 work orders. Use the coverage table to identify the trigger, observation interface and evidence for each recovery scenario. [Work orders by recovery scenario](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hil-coverage.md)"

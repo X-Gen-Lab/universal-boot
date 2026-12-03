@@ -39,6 +39,9 @@ static uff_status_t advance(device_t* d, const char* operation) {
         uff_status_t status = uff_engine_step(engine);
         return status == UFF_ERR_AGAIN ? UFF_OK : status;
     }
+    if (!strcmp(operation, "rollback")) {
+        return uff_app_request_rollback(engine);
+    }
     bool confirm = !strcmp(operation, "confirm-intent");
     if (!confirm && strcmp(operation, "trial")) {
         return UFF_ERR_ARGUMENT;
@@ -77,12 +80,17 @@ static uff_status_t describe(const uff_engine_t* engine) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 4) {
+    if (argc != 4 && argc != 5) {
         return 2;
     }
     device_t device = {.can_fd = -1};
-    char* options[] = {argv[0], "--flash",    argv[1], "--public-key",
-                       argv[2], "--strategy", "swap"};
+    char* options[] = {argv[0],
+                       "--flash",
+                       argv[1],
+                       "--public-key",
+                       argv[2],
+                       "--strategy",
+                       argc == 5 ? argv[4] : "swap"};
     if (!parse(7, options, &device.options) || !load_key(&device)) {
         return 2;
     }
