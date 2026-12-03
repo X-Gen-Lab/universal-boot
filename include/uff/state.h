@@ -30,7 +30,10 @@ uff_status_t uff_state_validate(const uff_state_t* state);
  *                  the required length and its generation. An entirely erased
  *                  journal returns NOT_FOUND. Unreadable media returns its
  *                  storage error. Dirty media without a valid snapshot returns
- *                  FORMAT and requires authorized recovery. No allocation.
+ *                  FORMAT and requires authorized recovery. With valid
+ *                  arguments, other failures leave both scalars zero.
+ *                  Only OK publishes usable payload bytes. An inconsistent
+ *                  final read returns IO. No allocation.
  */
 uff_status_t uff_state_load(const uff_state_t* state, void* data,
                             size_t capacity, size_t* length,

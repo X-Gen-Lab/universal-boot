@@ -10,7 +10,12 @@
 
 #include <string.h>
 
-enum { HEADER_SIZE = 20, CRC_OFFSET = 16, COMPARE_CHUNK = 64 };
+enum {
+    HEADER_SIZE = 20,
+    CRC_OFFSET = 16,
+    COMPARE_CHUNK = 64,
+    ERASE_CHECK_CHUNK = 256
+};
 static const uint8_t s_magic[] = {'U', 'F', 'S', '1'};
 
 typedef struct {
@@ -24,6 +29,8 @@ typedef struct {
     uint64_t offset;
     uint64_t sequence;
     uint32_t length;
+    uint32_t header_crc;
+    uint32_t crc;
 } record_t;
 
 /* Reserve NOT_FOUND exclusively for an inspected, wholly erased journal. */
@@ -96,6 +103,16 @@ static uint8_t marker_byte(const uff_partition_t* p) {
     return p->device->info.erased_value ^ UINT8_C(0xa5);
 }
 
+/* Return false at the first dirty byte, including unusual erased values. */
+static bool is_filled(const uint8_t* block, size_t size, uint8_t value) {
+    for (size_t i = 0; i < size; ++i) {
+        if (block[i] != value) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static uff_status_t check_bytes(const uff_partition_t* partition,
                                 uint64_t offset, uint64_t length,
                                 const uint8_t* expected, uint8_t fill,
@@ -109,18 +126,39 @@ static uff_status_t check_bytes(const uff_partition_t* partition,
         if (status != UFF_OK) {
             return status;
         }
-        for (size_t i = 0; i < count; ++i) {
-            if (block[i] != (expected ? expected[i] : fill)) {
+        if (expected) {
+            if (memcmp(block, expected, count) != 0) {
                 return UFF_OK;
             }
-        }
-        if (expected) {
             expected += count;
+        } else if (!is_filled(block, count, fill)) {
+            return UFF_OK;
         }
         length -= count;
         offset += count;
     }
     *equal = true;
+    return UFF_OK;
+}
+
+/* Verify every byte, including a short tail. Whole erase areas can be 128 KiB.
+ * The larger buffer is used outside the record-programming call stack. */
+static uff_status_t check_erased_page(const uff_partition_t* page,
+                                      bool* blank) {
+    uint8_t block[ERASE_CHECK_CHUNK];
+    *blank = false;
+    for (uint64_t offset = 0; offset < page->size;) {
+        uint64_t remaining = page->size - offset;
+        size_t count =
+            remaining < sizeof(block) ? (size_t)remaining : sizeof(block);
+        uff_status_t status = uff_partition_read(page, offset, block, count);
+        if (status != UFF_OK ||
+            !is_filled(block, count, page->device->info.erased_value)) {
+            return status;
+        }
+        offset += count;
+    }
+    *blank = true;
     return UFF_OK;
 }
 
@@ -147,7 +185,8 @@ static uff_status_t inspect(const uff_partition_t* partition,
         length > UFF_STATE_MAX_PAYLOAD || !sequence) {
         return UFF_OK;
     }
-    uint32_t crc = crc_update(UINT32_MAX, header, CRC_OFFSET);
+    uint32_t header_crc = crc_update(UINT32_MAX, header, CRC_OFFSET);
+    uint32_t crc = header_crc;
     for (uint32_t cursor = 0; cursor < length;) {
         uint32_t count = length - cursor;
         if (count > sizeof(block)) {
@@ -165,6 +204,8 @@ static uff_status_t inspect(const uff_partition_t* partition,
         record->offset = offset;
         record->sequence = sequence;
         record->length = length;
+        record->header_crc = header_crc;
+        record->crc = crc;
         *valid = true;
     }
     return UFF_OK;
@@ -204,8 +245,7 @@ static uff_status_t scan(const uff_state_t* state, record_t* latest) {
     for (unsigned page = 0; page < 2; ++page) {
         const uff_partition_t* partition = state->pages[page];
         bool blank;
-        status = check_bytes(partition, 0, partition->size, NULL,
-                             partition->device->info.erased_value, &blank);
+        status = check_erased_page(partition, &blank);
         if (status != UFF_OK) {
             return status;
         }
@@ -232,22 +272,30 @@ uff_status_t uff_state_load(const uff_state_t* state, void* data,
     if (!latest.sequence) {
         return UFF_ERR_NOT_FOUND;
     }
+    if (capacity >= latest.length) {
+        status = uff_partition_read(state->pages[latest.page],
+                                    latest.offset + HEADER_SIZE, data,
+                                    latest.length);
+        if (status != UFF_OK) {
+            return media_status(status);
+        }
+        /* Check the bytes actually returned to the caller against the CRC of
+         * the selected record. The port may disagree between successful reads.
+         */
+        if (crc_update(latest.header_crc, data, latest.length) != latest.crc) {
+            return UFF_ERR_IO;
+        }
+    }
     *length = latest.length;
     *sequence = latest.sequence;
-    if (capacity < latest.length) {
-        return UFF_ERR_CAPACITY;
-    }
-    return media_status(uff_partition_read(state->pages[latest.page],
-                                           latest.offset + HEADER_SIZE, data,
-                                           latest.length));
+    return capacity < latest.length ? UFF_ERR_CAPACITY : UFF_OK;
 }
 
 static uff_status_t prepare_page(const uff_partition_t* p) {
     bool blank;
     uff_status_t status;
     if (p->flags & UFF_PARTITION_STATE_APPEND_SAFE) {
-        status = check_bytes(p, 0, p->size, NULL, p->device->info.erased_value,
-                             &blank);
+        status = check_erased_page(p, &blank);
         if (status != UFF_OK || blank) {
             return status;
         }
@@ -261,8 +309,7 @@ static uff_status_t prepare_page(const uff_partition_t* p) {
     if (status != UFF_OK) {
         return status;
     }
-    status =
-        check_bytes(p, 0, p->size, NULL, p->device->info.erased_value, &blank);
+    status = check_erased_page(p, &blank);
     return status == UFF_OK && !blank ? UFF_ERR_IO : status;
 }
 

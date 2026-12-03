@@ -149,6 +149,66 @@ TEST_F(Journal, FallsBackWhenBodyOrMarkerIsCorruptAndRefusesAliasedPages) {
     EXPECT_EQ(UFF_ERR_LAYOUT, uff_state_validate(&state));
 }
 
+TEST_F(Journal, RejectsDifferentBytesOnFinalSnapshotRead) {
+    std::array<uint8_t, 320> payload{};
+    ASSERT_EQ(UFF_OK, uff_state_store(&state, payload.data(), payload.size()));
+    auto inconsistent = *flash.device.ops;
+    static const auto read_model = inconsistent.read;
+    inconsistent.read = [](void* ctx, uint64_t offset, void* out, size_t size) {
+        auto result = read_model(ctx, offset, out, size);
+        // The scan has validated the on-media CRC in chunks. The separate
+        // whole-payload read now returns different data with a success status.
+        if (result == UFF_OK && offset == 20 && size == 320) {
+            static_cast<uint8_t*>(out)[size - 1] ^= 1;
+        }
+        return result;
+    };
+    flash.device.ops = &inconsistent;
+    uint64_t generation = 8;
+    size_t length = 10;
+    EXPECT_EQ(UFF_ERR_IO, uff_state_load(&state, payload.data(), payload.size(),
+                                         &length, &generation));
+    EXPECT_EQ(length, 0u);
+    EXPECT_EQ(generation, 0u);
+    EXPECT_EQ(UFF_ERR_CAPACITY,
+              uff_state_load(&state, nullptr, 0, &length, &generation));
+    EXPECT_EQ(length, payload.size());
+    EXPECT_EQ(generation, 1u);
+}
+
+TEST_F(Journal, RotationPolicyCanLoadEarlierAppendedSnapshots) {
+    Store(1);
+    Store(2);
+    for (auto& page : pages) {
+        page.flags = UFF_PARTITION_WRITABLE | UFF_PARTITION_STATE;
+    }
+    CheckValue(2, 2);
+    Store(3);
+    CheckValue(3, 3);
+}
+
+TEST_F(Journal, RejectsAnIncompleteEraseAtTheEndOfADefaultPage) {
+    for (auto& page : pages) {
+        page.flags = UFF_PARTITION_WRITABLE | UFF_PARTITION_STATE;
+    }
+    Store(1);
+    auto incorrect = *flash.device.ops;
+    static const auto erase_model = incorrect.erase;
+    incorrect.erase = [](void* ctx, uint64_t offset, uint64_t size) {
+        auto result = erase_model(ctx, offset, size);
+        if (result == UFF_OK) {
+            static_cast<uff_flash_model_t*>(ctx)->bytes[offset + size - 1] = 0;
+        }
+        return result;
+    };
+    flash.device.ops = &incorrect;
+    const auto programmed = flash.programmed_bytes;
+    uint8_t next = 2;
+    EXPECT_EQ(UFF_ERR_IO, uff_state_store(&state, &next, sizeof(next)));
+    EXPECT_EQ(programmed, flash.programmed_bytes);
+    CheckValue(1, 1);
+}
+
 TEST_F(Journal, APortNotFoundErrorCannotAuthorizeFactoryProvisioning) {
     auto failing_ops = *flash.device.ops;
     failing_ops.read = [](void*, uint64_t, void*, size_t) {
