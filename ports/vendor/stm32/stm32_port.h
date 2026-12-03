@@ -26,7 +26,10 @@ bool uff_stm32_maintenance(void);
 uff_status_t uff_stm32_watchdog_start(void);
 void uff_stm32_watchdog_feed(void);
 void uff_stm32_uart_open(void);
-bool uff_stm32_uart_tick(void);
+/** A 10 ms polled SysTick at the reference HSI. One owner at a time. */
+void uff_stm32_ticks_start(void);
+bool uff_stm32_tick(void);
+void uff_stm32_ticks_stop(void);
 bool uff_stm32_uart_receive(uint8_t* byte);
 uff_status_t uff_stm32_uart_send(const uint8_t* data, size_t length);
 void uff_stm32_uart_close(void);

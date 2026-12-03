@@ -45,7 +45,7 @@ function(uff_firmware name main script)
     target_link_libraries(${name} PRIVATE UniversalBoot::core)
     target_compile_definitions(${name} PRIVATE UFF_EXTERNAL_IRQS=${external_irqs})
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
-    target_include_directories(${name} PRIVATE "${generated}"
+    target_include_directories(${name} PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}"
         "${uff_repo}/ports/arch/cortex_m" "${uff_repo}/ports/vendor/stm32")
     set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${generated}/${script}")
     target_link_options(${name} PRIVATE "-T${generated}/${script}"
@@ -55,16 +55,24 @@ function(uff_firmware name main script)
         -O binary "$<TARGET_FILE:${name}>" "${CMAKE_CURRENT_BINARY_DIR}/${name}.bin")
 endfunction()
 
+set(UFF_APP_SELF_TEST_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/reference_self_test.c"
+    CACHE FILEPATH "C source implementing the APP's bool uff_product_self_test(void)")
+
 if(EXISTS "${generated}/stage1a.ld")
     uff_firmware(boot stage0_main.c boot.ld)
     target_compile_definitions(boot PRIVATE UFF_STAGE0_BUILD=1)
     uff_firmware(stage1a boot_main.c stage1a.ld)
     uff_firmware(stage1b boot_main.c stage1b.ld)
+    target_sources(stage1a PRIVATE maintenance.c)
+    target_sources(stage1b PRIVATE maintenance.c)
 else()
     uff_firmware(boot boot_main.c boot.ld)
+    target_sources(boot PRIVATE maintenance.c)
 endif()
 uff_firmware(app app_main.c app.ld)
+target_sources(app PRIVATE app_start.c "${UFF_APP_SELF_TEST_SOURCE}")
 string(JSON strategy GET "${profile}" strategy)
 if(strategy STREQUAL "xip")
     uff_firmware(app_b app_main.c app_b.ld)
+    target_sources(app_b PRIVATE app_start.c "${UFF_APP_SELF_TEST_SOURCE}")
 endif()

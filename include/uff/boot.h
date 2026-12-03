@@ -52,6 +52,16 @@ uff_status_t uff_boot_request_rollback(uff_engine_t* engine);
 /** Persist the request for the independent update service before reset. */
 uff_status_t uff_boot_request_update(uff_engine_t* engine);
 
+/**
+ * \brief           Withdraw an unclaimed request at the trusted local port.
+ * \details         Requires an open IDLE engine. With a pending request,
+ *                  authenticate the confirmed slot before clearing the flag.
+ *                  An already cleared IDLE request succeeds without a write.
+ *                  Serialize with admission and reopen after a mutation error.
+ *                  A normal boot selection still authenticates the handoff.
+ */
+uff_status_t uff_boot_cancel_update_request(uff_engine_t* engine);
+
 #ifdef __cplusplus
 }
 #endif

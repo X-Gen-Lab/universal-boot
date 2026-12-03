@@ -10,6 +10,9 @@ add_executable(uff_behavior
     behavior/state_test.cpp
     behavior/image_test.cpp
     behavior/update_test.cpp
+    "${PROJECT_SOURCE_DIR}/examples/firmware/maintenance.c"
+    "${PROJECT_SOURCE_DIR}/examples/firmware/app_start.c"
+    "${PROJECT_SOURCE_DIR}/examples/firmware/reference_self_test.c"
     behavior/stage0_test.cpp
     behavior/protocol_test.cpp
     support/native/flash_model.c
@@ -18,7 +21,8 @@ set_target_properties(uff_behavior PROPERTIES
     C_STANDARD 11 C_EXTENSIONS NO
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
 target_compile_features(uff_behavior PRIVATE cxx_std_17)
-target_include_directories(uff_behavior PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+target_include_directories(uff_behavior PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support"
+    "${PROJECT_SOURCE_DIR}/examples/firmware" "${PROJECT_SOURCE_DIR}/ports/vendor/stm32")
 target_link_libraries(uff_behavior PRIVATE UniversalBoot::core GTest::gmock_main)
 include(GoogleTest)
 gtest_discover_tests(uff_behavior DISCOVERY_TIMEOUT 60
