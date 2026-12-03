@@ -39,3 +39,12 @@ Swap 要求两槽等大且逐扇区边界相同，scratch 可容纳最大交换�
 - 应用通过受信交接取得槽、事务号和已认证清单身份，业务自检通过后才能确认。签名认证、试运行成功以及执行器使能分别由镜像、事务和产品安全逻辑决定。
 
 原生回归包含非均匀 NOR 扇区、四种策略及确认期间独立计数器推进后断电。故障用例从实际执行收集每个物理编程、擦除与同步操作的边界，在开始、中间、末字节前和完成后复位，再比较持久状态和所有非日志字节。[设备事务与掉电回归](../../tests/behavior/update_test.cpp)
+
+`RepeatedPowerLoss` 每次从工厂确认镜像出发，整条事务保留同一块模拟 Flash 及每个编程单元的已写标记。四种策略各走两条路径，一条在受保护计数器推进后丢失应答，再次断电并恢复确认。另一条耗尽试运行次数，验证回滚或通过救援重新安装。下载阶段在同一块上轮流中断擦除、编程和同步。Swap 在每个正向、逆向子步骤上连续中断擦除和编程。下列命令输出每条路径的种子、分阶段的实际断电次数以及计数器推进次数。
+
+```sh
+cmake --preset native-release
+cmake --build --preset native-release
+build/native-release/tests/uff_behavior --gtest_filter='*RepeatedPowerLoss*' --gtest_output=xml:repeated-power.xml
+python3 tests/integration/check_power_histories.py repeated-power.xml
+```

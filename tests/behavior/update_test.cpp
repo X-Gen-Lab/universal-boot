@@ -13,6 +13,7 @@
 #include <array>
 #include <cstring>
 #include <functional>
+#include <random>
 #include <set>
 #include <vector>
 
@@ -50,7 +51,13 @@ class Update : public ::testing::Test {
 
     void factory() {
         auto data = image(1);
-        std::copy(data.begin(), data.end(), bytes.begin() + part[2].offset);
+        const auto& media = part[2].device->info;
+        data.resize((data.size() + media.program_unit - 1) /
+                        media.program_unit * media.program_unit,
+                    media.erased_value);
+        ASSERT_EQ(uff_partition_program(&part[2], 0, data.data(), data.size()),
+                  UFF_OK);
+        ASSERT_EQ(uff_partition_sync(&part[2]), UFF_OK);
         ASSERT_EQ(uff_boot_enroll_factory(&engine, 1), UFF_OK);
         uff_boot_target_t run{};
         ASSERT_EQ(uff_boot_select(&engine, &run), UFF_OK);
@@ -130,11 +137,21 @@ TEST_F(Update, DamagedJournalCannotBeTreatedAsFactoryErased) {
     EXPECT_EQ(flash.programmed_bytes, 0u);
 }
 TEST_F(Update, InvalidEnvelopeCannotEraseOrInitializeAnApplication) {
+    const auto product = cfg.policy.product_id;
+    cfg.policy.product_id = product + 1;
+    open(UFF_INSTALL_DIRECT);
+    EXPECT_EQ(uff_update_begin(&engine, 1, kNew, sizeof kNew), UFF_ERR_COMPAT);
+    cfg.policy.product_id = product;
     ASSERT_EQ(uff_engine_open(&engine, &cfg), UFF_OK);
     uint8_t invalid[UFF_IMAGE_FIXED_HEADER]{};
     EXPECT_NE(uff_update_begin(&engine, 1, invalid, sizeof invalid), UFF_OK);
+    std::vector<uint8_t> damaged(std::begin(kNew), std::end(kNew));
+    damaged.back() ^= 1;
+    EXPECT_EQ(uff_update_begin(&engine, 1, damaged.data(), damaged.size()),
+              UFF_ERR_AUTH);
     EXPECT_EQ(flash.erased_bytes, 0u);
     EXPECT_EQ(flash.programmed_bytes, 0u);
+    EXPECT_EQ(flash.sync_count, 0u);
 }
 TEST_F(Update, ReceiveCheckpointsAreIndependentOfPacketAndProgramSizes) {
     open(UFF_INSTALL_COPY);
@@ -522,6 +539,292 @@ TEST_P(UpdatePowerCut, EveryMutationBoundaryAndTornMiddleReachesSameOutcome) {
 }
 
 INSTANTIATE_TEST_SUITE_P(PhysicalWriteEraseAndSync, UpdatePowerCut,
+                         ::testing::Values(UFF_INSTALL_DIRECT, UFF_INSTALL_COPY,
+                                           UFF_INSTALL_SWAP, UFF_INSTALL_XIP));
+
+/* Keep one medium for an entire sequence, including the program-once mask.
+ * Only a newly opened engine sees that medium after each interruption. */
+class RepeatedPowerLoss : public StrategyTest {
+  protected:
+    using Action = std::function<uff_status_t()>;
+    std::minstd_rand generator;
+    std::array<unsigned, UFF_PHASE_RECOVERY + 1> cuts{};
+    std::vector<uint8_t> consumed;
+    uff_floor_t floor_port{};
+    uint32_t protected_floor = 1;
+    unsigned counter_advances = 0;
+    unsigned counter_ack_losses = 0;
+    bool lose_counter_ack = false;
+
+    void start(uint32_t seed) {
+        seed += static_cast<unsigned>(GetParam());
+        generator.seed(seed);
+        RecordProperty("seed", std::to_string(seed));
+        consumed.resize(bytes.size() / flash.device.info.program_unit);
+        ASSERT_EQ(uff_flash_model_once_per_erase(&flash, consumed.data(),
+                                                 consumed.size()),
+                  UFF_OK);
+        floor_port.context = this;
+        floor_port.read = [](void* ctx, uint32_t* value) {
+            *value = static_cast<RepeatedPowerLoss*>(ctx)->protected_floor;
+            return UFF_OK;
+        };
+        floor_port.advance = [](void* ctx, uint32_t value) {
+            auto& t = *static_cast<RepeatedPowerLoss*>(ctx);
+            if (value < t.protected_floor) {
+                return UFF_ERR_ROLLBACK;
+            }
+            if (value > t.protected_floor) {
+                ++t.counter_advances;
+                t.protected_floor = value;
+            }
+            if (t.lose_counter_ack) {
+                t.lose_counter_ack = false;
+                ++t.counter_ack_losses;
+                return UFF_ERR_IO;
+            }
+            return UFF_OK;
+        };
+        cfg.floor = &floor_port;
+        open(GetParam());
+        factory();
+    }
+
+    void TearDown() override {
+        const char* names[] = {"idle",  "download", "ready",   "install",
+                               "trial", "revert",   "confirm", "recovery"};
+        unsigned total = 0;
+        for (size_t i = 0; i < cuts.size(); ++i) {
+            RecordProperty(std::string("flash_cuts_") + names[i], cuts[i]);
+            total += cuts[i];
+        }
+        RecordProperty("flash_cuts", total);
+        RecordProperty("counter_ack_losses", counter_ack_losses);
+        RecordProperty("counter_advances", counter_advances);
+        uff_update_status_t status{};
+        if (uff_update_status(&engine, &status) == UFF_OK) {
+            const char* results[] = {"none", "confirmed", "aborted",
+                                     "rolled_back", "failed"};
+            RecordProperty("final_phase", names[status.phase]);
+            RecordProperty("final_result", results[status.last_result]);
+            RecordProperty("final_transaction",
+                           std::to_string(status.transaction_id));
+            RecordProperty("security_floor", status.security_floor);
+        }
+    }
+
+    void reopen() {
+        uff_flash_model_reset(&flash);
+        ASSERT_EQ(uff_engine_open(&engine, &cfg), UFF_OK);
+    }
+
+    void cut_before_checkpoint(uff_flash_event_t event, uint64_t permitted,
+                               const Action& action) {
+        uff_update_status_t before{}, after{};
+        ASSERT_EQ(uff_update_status(&engine, &before), UFF_OK);
+        SCOPED_TRACE(::testing::Message()
+                     << "phase " << before.phase << ", committed "
+                     << before.durable_offset << ", installed "
+                     << before.install_offset << ", event " << event
+                     << " after " << permitted);
+        uff_flash_model_cut_after(&flash, event, permitted);
+        ASSERT_EQ(action(), UFF_ERR_IO);
+        ASSERT_FALSE(flash.powered);
+        ++cuts[before.phase];
+        ASSERT_NO_FATAL_FAILURE(reopen());
+        ASSERT_EQ(uff_update_status(&engine, &after), UFF_OK);
+        EXPECT_EQ(after.phase, before.phase);
+        EXPECT_EQ(after.transaction_id, before.transaction_id);
+        EXPECT_EQ(after.install_offset, before.install_offset);
+        EXPECT_EQ(after.durable_offset, before.durable_offset);
+        EXPECT_EQ(after.received_offset, after.durable_offset);
+        EXPECT_EQ(after.attempts, before.attempts);
+        EXPECT_EQ(after.security_floor, before.security_floor);
+    }
+
+    void interrupt_twice(const Action& action) {
+        ASSERT_NO_FATAL_FAILURE(
+            cut_before_checkpoint(UFF_FLASH_ERASE, generator() % 128, action));
+        ASSERT_NO_FATAL_FAILURE(
+            cut_before_checkpoint(UFF_FLASH_PROGRAM, generator() % 32, action));
+    }
+
+    void expect_replay(const Action& action) {
+        const auto programmed = flash.programmed_bytes;
+        const auto erased = flash.erased_bytes;
+        const auto synced = flash.sync_count;
+        ASSERT_EQ(action(), UFF_OK);
+        EXPECT_EQ(flash.programmed_bytes, programmed);
+        EXPECT_EQ(flash.erased_bytes, erased);
+        EXPECT_EQ(flash.sync_count, synced);
+    }
+
+    void download() {
+        const auto data = image(2);
+        const auto begin = [&] {
+            return uff_update_begin(&engine, 2, data.data(), sizeof kNew);
+        };
+        ASSERT_NO_FATAL_FAILURE(interrupt_twice(begin));
+        ASSERT_EQ(begin(), UFF_OK);
+        ASSERT_EQ(engine.status.last_result, UFF_RESULT_NONE);
+        const auto* slot = roles[engine.status.download_slot].partition;
+        for (size_t off = 0; off < data.size();) {
+            uff_sector_t sector{};
+            ASSERT_EQ(uff_partition_sector(slot, off, &sector), UFF_OK);
+            const size_t count =
+                std::min<size_t>(sector.size, data.size() - off);
+            const auto write = [&] {
+                return uff_update_write(&engine, 2, off, data.data() + off,
+                                        count);
+            };
+            ASSERT_NO_FATAL_FAILURE(interrupt_twice(write));
+            /* The lost connection had already received bytes beyond the last
+             * durable ACK. Discarding that RAM makes this offset a gap. */
+            constexpr size_t fragment = 19;
+            ASSERT_LT(fragment, count);
+            ASSERT_EQ(
+                uff_update_write(&engine, 2, off, data.data() + off, fragment),
+                UFF_OK);
+            const auto suffix = [&] {
+                return uff_update_write(&engine, 2, off + fragment,
+                                        data.data() + off + fragment,
+                                        count - fragment);
+            };
+            ASSERT_NO_FATAL_FAILURE(
+                cut_before_checkpoint(UFF_FLASH_SYNC, 0, suffix));
+            ASSERT_EQ(suffix(), UFF_ERR_CONFLICT);
+            ASSERT_EQ(write(), UFF_OK);
+            ASSERT_NO_FATAL_FAILURE(reopen());
+            ASSERT_EQ(engine.status.durable_offset, off + count);
+            ASSERT_NO_FATAL_FAILURE(expect_replay(write));
+            off += count;
+        }
+        const auto end = [&] { return uff_update_end(&engine, 2); };
+        ASSERT_NO_FATAL_FAILURE(interrupt_twice(end));
+        ASSERT_EQ(end(), UFF_OK);
+        ASSERT_NO_FATAL_FAILURE(expect_replay(end));
+    }
+
+    void run_steps(uff_phase_t phase) {
+        unsigned steps = 0;
+        while (engine.status.phase == phase) {
+            ASSERT_LT(steps++, 10u);
+            uff_boot_target_t run{};
+            ASSERT_EQ(uff_boot_select(&engine, &run), UFF_ERR_AGAIN);
+            const auto step = [&] { return uff_engine_step(&engine); };
+            ASSERT_NO_FATAL_FAILURE(interrupt_twice(step));
+            const auto result = step();
+            ASSERT_TRUE(result == UFF_OK || result == UFF_ERR_AGAIN);
+            ASSERT_NO_FATAL_FAILURE(reopen());
+            ASSERT_EQ(protected_floor, 1u);
+        }
+        if (GetParam() == UFF_INSTALL_SWAP) {
+            /* Two nonuniform sectors, three durable substeps each, followed
+             * by the authentication and lifecycle commit. */
+            EXPECT_EQ(steps, 7u);
+        }
+    }
+
+    void install() {
+        ASSERT_NO_FATAL_FAILURE(download());
+        const auto activate = [&] { return uff_update_activate(&engine, 2); };
+        ASSERT_NO_FATAL_FAILURE(interrupt_twice(activate));
+        ASSERT_EQ(activate(), UFF_OK);
+        ASSERT_NO_FATAL_FAILURE(reopen());
+        ASSERT_NO_FATAL_FAILURE(expect_replay(activate));
+        ASSERT_NO_FATAL_FAILURE(run_steps(UFF_PHASE_INSTALLING));
+        ASSERT_EQ(engine.status.phase, UFF_PHASE_TRIAL);
+        EXPECT_EQ(engine.status.attempts, 0u);
+        EXPECT_EQ(protected_floor, 1u);
+    }
+};
+
+TEST_P(RepeatedPowerLoss, LostCounterAcknowledgementCompletesExactlyOnce) {
+    ASSERT_NO_FATAL_FAILURE(start(24001));
+    ASSERT_NO_FATAL_FAILURE(install());
+    uff_boot_target_t run{};
+    const auto select = [&] { return uff_boot_select(&engine, &run); };
+    ASSERT_NO_FATAL_FAILURE(interrupt_twice(select));
+    ASSERT_EQ(select(), UFF_OK);
+    ASSERT_TRUE(run.trial);
+    ASSERT_EQ(engine.status.attempts, 1u);
+    lose_counter_ack = true;
+    ASSERT_EQ(uff_boot_confirm(&engine, &run), UFF_ERR_IO);
+    ASSERT_EQ(protected_floor, 2u);
+    ASSERT_NO_FATAL_FAILURE(reopen());
+    ASSERT_EQ(engine.status.phase, UFF_PHASE_CONFIRMING);
+    ASSERT_EQ(engine.status.last_result, UFF_RESULT_NONE);
+    uff_boot_target_t other{};
+    EXPECT_EQ(uff_boot_select(&engine, &other), UFF_ERR_AGAIN);
+    EXPECT_NE(uff_boot_request_rollback(&engine), UFF_OK);
+    const auto finish = [&] { return uff_engine_step(&engine); };
+    ASSERT_NO_FATAL_FAILURE(interrupt_twice(finish));
+    ASSERT_EQ(finish(), UFF_OK);
+    ASSERT_NO_FATAL_FAILURE(reopen());
+    ASSERT_NO_FATAL_FAILURE(
+        expect_replay([&] { return uff_boot_confirm(&engine, &run); }));
+    ASSERT_NO_FATAL_FAILURE(
+        expect_replay([&] { return uff_update_activate(&engine, 2); }));
+    EXPECT_EQ(counter_advances, 1u);
+    EXPECT_EQ(engine.status.last_result, UFF_RESULT_CONFIRMED);
+    ASSERT_EQ(uff_boot_select(&engine, &other), UFF_OK);
+    EXPECT_FALSE(other.trial);
+    EXPECT_STREQ(other.image.version, "1.2.0");
+    EXPECT_EQ(uff_update_begin(&engine, 3, kOld, sizeof kOld),
+              UFF_ERR_ROLLBACK);
+}
+
+TEST_P(RepeatedPowerLoss, ExhaustedTrialRevertsOrReinstallsThroughRecovery) {
+    ASSERT_NO_FATAL_FAILURE(start(43103));
+    ASSERT_NO_FATAL_FAILURE(install());
+    uff_boot_target_t run{};
+    const auto select = [&] { return uff_boot_select(&engine, &run); };
+    for (unsigned attempt = 1; attempt <= cfg.max_attempts; ++attempt) {
+        ASSERT_NO_FATAL_FAILURE(interrupt_twice(select));
+        ASSERT_EQ(select(), UFF_OK);
+        ASSERT_TRUE(run.trial);
+        ASSERT_EQ(engine.status.attempts, attempt);
+        ASSERT_NO_FATAL_FAILURE(reopen());
+        ASSERT_NO_FATAL_FAILURE(
+            expect_replay([&] { return uff_update_activate(&engine, 2); }));
+        EXPECT_EQ(engine.status.attempts, attempt);
+    }
+    const auto stale = run;
+    ASSERT_NO_FATAL_FAILURE(interrupt_twice(select));
+    ASSERT_EQ(select(), UFF_ERR_AGAIN);
+    ASSERT_NO_FATAL_FAILURE(reopen());
+    EXPECT_EQ(protected_floor, 1u);
+    if (GetParam() == UFF_INSTALL_SWAP || GetParam() == UFF_INSTALL_XIP) {
+        ASSERT_NO_FATAL_FAILURE(run_steps(UFF_PHASE_REVERTING));
+        ASSERT_NO_FATAL_FAILURE(
+            expect_replay([&] { return uff_boot_request_rollback(&engine); }));
+        ASSERT_EQ(select(), UFF_OK);
+        EXPECT_FALSE(run.trial);
+        EXPECT_STREQ(run.image.version, "1.1.0");
+        EXPECT_EQ(engine.status.last_result, UFF_RESULT_ROLLED_BACK);
+        EXPECT_NE(uff_boot_confirm(&engine, &stale), UFF_OK);
+        EXPECT_EQ(counter_advances, 0u);
+    } else {
+        ASSERT_EQ(engine.status.phase, UFF_PHASE_RECOVERY);
+        ASSERT_EQ(engine.status.last_result, UFF_RESULT_FAILED);
+        ASSERT_EQ(select(), UFF_ERR_STATE);
+        ASSERT_NO_FATAL_FAILURE(receive(image(2), 3));
+        ASSERT_EQ(uff_update_activate(&engine, 3), UFF_OK);
+        ASSERT_NO_FATAL_FAILURE(settle());
+        ASSERT_EQ(select(), UFF_OK);
+        ASSERT_TRUE(run.trial);
+        EXPECT_EQ(uff_boot_confirm(&engine, &stale), UFF_ERR_CONFLICT);
+        ASSERT_EQ(uff_boot_confirm(&engine, &run), UFF_OK);
+        ASSERT_NO_FATAL_FAILURE(reopen());
+        ASSERT_EQ(select(), UFF_OK);
+        EXPECT_FALSE(run.trial);
+        EXPECT_STREQ(run.image.version, "1.2.0");
+        EXPECT_EQ(engine.status.last_result, UFF_RESULT_CONFIRMED);
+        EXPECT_EQ(counter_advances, 1u);
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(StrictNor, RepeatedPowerLoss,
                          ::testing::Values(UFF_INSTALL_DIRECT, UFF_INSTALL_COPY,
                                            UFF_INSTALL_SWAP, UFF_INSTALL_XIP));
 
