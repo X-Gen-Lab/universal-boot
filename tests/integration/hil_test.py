@@ -26,17 +26,30 @@ def station_response(request, injection=None):
     identity = dict(request["identity"], kind="model")
     facts = request["run"]
     if request["action"] == "identify":
-        return {"identity": identity, "nonce": request["nonce"], "boot_sha256": facts["boot_sha256"],
-                "confirmed_manifest": facts["old_manifest"]}
+        reply = {"identity": identity, "nonce": request["nonce"], "boot_sha256": facts["boot_sha256"],
+                 "confirmed_manifest": facts["old_manifest"]}
+        if "work_order" in facts and injection != "old-station":
+            reply["boot_partition"] = encoded(Path(sys.argv[2]).read_bytes())
+        return reply
     assert hil.factory.digest(base64.b64decode(request["candidate"])) == facts["candidate_sha256"]
     n = facts["candidate_size"]
 
-    def pair(tag, phase, committed, final=False):
-        info = struct.pack("<BBBBIIQQQQQ", hil.uff_update.PHASES.index(phase), int(final),
-                           0 if final else 255, 0, 1, facts["candidate_counter"] if final else 1,
-                           facts["transaction"], n, committed, committed, 0)
-        info += bytes.fromhex(facts["candidate_manifest"])
-        info += bytes.fromhex(facts["candidate_manifest"] if final else facts["old_manifest"])
+    def pair(tag, phase, committed, final=False, repair=False):
+        digest = facts["old_manifest"] if repair else facts["candidate_manifest"]
+        size = facts["old_size"] if repair else n
+        floor = facts["candidate_counter"] if final and not repair else 1
+        tid = facts["transaction"] + int(repair and injection != "same-repair")
+        result = 4 if phase == "RECOVERY" else int(final)
+        attempts = facts["max_attempts"] if phase == "RECOVERY" else 1
+        confirmed = digest if final else facts["old_manifest"]
+        if facts["expect"] == "rolled-back":
+            floor = facts["old_counter"] - int(injection == "lowered-floor")
+            if final:
+                confirmed, result, attempts = facts["old_manifest"], 3, facts["max_attempts"]
+        info = struct.pack("<BBBBIIQQQQQ", hil.uff_update.PHASES.index(phase), result,
+                           0 if final else 255, 0, attempts, floor, tid, size, committed, committed, 0)
+        info += bytes.fromhex(digest)
+        info += bytes.fromhex(confirmed)
         return {"request": encoded(hil.uff_update.frame(4, tag, b"")),
                 "response": encoded(hil.uff_update.frame(132, tag, bytes(4) + info))}
 
@@ -47,6 +60,38 @@ def station_response(request, injection=None):
                       "final": pair(3, "IDLE", n, True)}}
     if injection == "bad-crc":
         reply["uart"]["final"]["response"] = encoded(b"not a frame")
+    if "work_order" in facts:
+        boot = bytearray(Path(sys.argv[2]).read_bytes())
+        order = facts["work_order"]
+        reply["work_order"] = order["id"]
+        address = order["address_windows"][0][0]
+        reply["trigger_address"] = address - 1 if injection == "wrong-sector" else address
+        reply["trigger_operation"] = "sector-erase" if injection == "wrong-operation" else order["operation"]
+        if injection == "tail-changed":
+            boot[-1] ^= 1
+        reply["boot_partition"] = encoded(boot)
+        primary = bytearray(base64.b64decode(request["candidate"]) if facts["expect"] == "confirmed"
+                            else Path(sys.argv[2]).with_suffix(".factory.ufi").read_bytes())
+        if injection == "wrong-primary":
+            primary[-1] ^= 1
+        reply["primary_image"] = encoded(primary)
+        reply["rcc_csr_before"] = encoded((1 << 27 if injection == "stale-reset" else 0).to_bytes(4, "little"))
+        reply["rcc_csr_restart"] = encoded((1 << 27).to_bytes(4, "little"))
+        if injection == "lost-download":
+            reply["uart"]["restart"] = pair(2, "RECOVERY", 1024)
+        if facts["case"] == "swap-copy":
+            tid = facts["transaction"] + int(injection == "wrong-activate")
+            reply["uart"]["before"] = pair(1, "READY", n)
+            reply["uart"]["restart"] = pair(2, "TRIAL", n)
+            reply["uart"]["activate"] = {"request": encoded(hil.uff_update.frame(8, 8, tid.to_bytes(8, "little"))),
+                                         "response": encoded(hil.uff_update.frame(136, 8, bytes(4)))}
+        if facts["expect"] == "recovery":
+            reply["uart"] = {"before": pair(1, "TRIAL", n), "restart": pair(2, "TRIAL", n),
+                             "final": pair(3, "RECOVERY", n),
+                             "repair": pair(4, "IDLE", facts["old_size"], True, True)}
+        if facts["expect"] == "rolled-back":
+            reply["uart"] = {"before": pair(1, "TRIAL", n), "restart": pair(2, "TRIAL", n),
+                             "final": pair(3, "IDLE", n, True)}
     return reply
 
 
@@ -55,7 +100,10 @@ class Handoff(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
-        self.board = ROOT / "boards/nucleo-f103rb/board.toml"
+        self.configure(ROOT / "boards/nucleo-f103rb/board.toml")
+
+    def configure(self, board):
+        self.board = board
         self.key = self.base / "public.sec1"
         private = self.base / "ephemeral.pem"
         hil.uff_image.keygen(private, self.key)
@@ -88,7 +136,7 @@ class Handoff(unittest.TestCase):
         self.candidate = self.base / "candidate.ufi"
         self.candidate.write_bytes(signed(2))
         self.station = {"schema": 1, "kind": "model", "station_id": "fixture",
-                        "board": "nucleo-f103rb", "device": "stm32f103rbt6",
+                        "board": profile["board"], "device": profile["device"],
                         "dut_uid": "123456789abc123456789abc", "pcb_revision": "fixture-A",
                         "authorization": "contract-test-only", "vdd_testpoint": "scope 1",
                         "trigger_source": "fixture edge", "timeout_s": 3, "on_min_mv": 3000,
@@ -104,6 +152,95 @@ class Handoff(unittest.TestCase):
     def launch(self):
         self.args.station.write_text(json.dumps(self.station))
         hil.run_case(self.args)
+
+    def work_order(self, order, fault=None):
+        self.args.case = self.args.expect = None
+        self.args.work_order = order
+        boot = self.base / "boot-partition.bin"
+        parts = hil.board_config.read_toml(self.board)["partitions"]
+        factory_bytes = (self.factory / "factory.bin").read_bytes()
+        boot.write_bytes(factory_bytes[:parts["boot"][1]])
+        start = parts["primary"][0]
+        segments = json.loads((self.factory / "factory.json").read_text())["segments"]
+        size = next(s["size"] for s in segments if s["partition"] == "primary")
+        boot.with_suffix(".factory.ufi").write_bytes(factory_bytes[start:start + size])
+        self.station["adapter"].append(str(boot))
+        if fault:
+            self.station["adapter"].append(fault)
+
+    def test_direct_repair_requires_another_confirmed_transaction_and_source_evidence(self):
+        self.work_order("direct-rescue-reinstall")
+        self.launch()
+        report = json.loads((self.args.out / "result.json").read_text())
+        self.assertEqual(report["physical_hil"], "not_executed")
+        self.assertEqual(report["case_result"], "model_checked")
+        self.assertEqual(report["uart"]["final"]["phase"], "RECOVERY")
+        self.assertEqual(report["uart"]["repair"]["confirmed_manifest_digest"], report["run"]["old_manifest"])
+        self.assertNotEqual(report["uart"]["repair"]["transaction"], report["run"]["transaction"])
+        self.assertEqual(report["reset"]["rcc_csr_address"], 0x40021024)
+        for name in ("boot-before.bin", "boot-after.bin", "primary-final.ufi",
+                     "rcc-csr-before.bin", "rcc-csr-restart.bin"):
+            self.assertIn(name, report["evidence_sha256"])
+
+    def test_repair_requires_a_fresh_uint64_transaction_before_accessing_station(self):
+        self.work_order("direct-rescue-reinstall")
+        self.args.transaction = 2**64 - 1
+        with self.assertRaisesRegex(ValueError, "later transaction"):
+            self.launch()
+        self.assertFalse(self.args.out.exists())
+
+    def test_work_order_catches_protected_padding_stale_reset_and_replayed_repair(self):
+        self.work_order("direct-rescue-reinstall")
+        for injection, reason in (("tail-changed", "protected"), ("wrong-primary", "primary readback"),
+                                  ("wrong-sector", "trigger address"), ("wrong-operation", "trigger operation"),
+                                  ("stale-reset", "reset flag"),
+                                  ("same-repair", "repair"), ("old-station", "protected")):
+            with self.subTest(injection=injection):
+                self.station["adapter"] = self.station["adapter"][:4] + [injection]
+                self.args.out = self.base / injection
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.launch()
+                report = json.loads((self.args.out / "result.json").read_text())
+                self.assertEqual(report["case_result"], "incomplete")
+                self.assertEqual(report["physical_hil"], "not_executed")
+                if injection == "old-station":
+                    self.assertFalse((self.args.out / "capture.json").exists())
+
+    def test_download_work_order_requires_interior_window_and_reopened_download(self):
+        self.work_order("download-checkpoint", "lost-download")
+        with self.assertRaisesRegex(ValueError, "phase or checkpoint"):
+            self.launch()
+
+    def test_swap_trigger_accepts_ready_plus_matching_wire_activation_on_fast_board(self):
+        self.base = self.base / "f407"
+        self.base.mkdir()
+        self.configure(ROOT / "boards/stm32f407g-disc1/board.toml")
+        self.work_order("swap-save")
+        self.launch()
+        report = json.loads((self.args.out / "result.json").read_text())
+        self.assertEqual(report["physical_hil"], "not_executed")
+        self.assertEqual(report["trigger_address"], 0x080e0000)
+        self.assertEqual(report["reset"]["rcc_csr_address"], 0x40023874)
+        self.assertIn("activate.rx.bin", report["evidence_sha256"])
+        self.station["adapter"].append("wrong-activate")
+        self.args.out = self.base / "mismatch"
+        with self.assertRaisesRegex(ValueError, "ACTIVATE"):
+            self.launch()
+
+    def test_trial_rollback_restores_the_old_f407_image_and_its_exact_confirmed_floor(self):
+        self.base = self.base / "f407"
+        self.base.mkdir()
+        self.configure(ROOT / "boards/stm32f407g-disc1/board.toml")
+        self.work_order("swap-restore-old")
+        self.launch()
+        report = json.loads((self.args.out / "result.json").read_text())
+        self.assertEqual(report["physical_hil"], "not_executed")
+        self.assertEqual(report["uart"]["final"]["last_result"], "ROLLED_BACK")
+        self.assertEqual(report["evidence_sha256"]["primary-final.ufi"], report["run"]["old_sha256"])
+        self.station["adapter"].append("lowered-floor")
+        self.args.out = self.base / "mismatch"
+        with self.assertRaisesRegex(ValueError, "factory floor"):
+            self.launch()
 
     def test_model_capture_preserves_raw_data_without_physical_credit(self):
         self.launch()
@@ -216,10 +353,29 @@ class Handoff(unittest.TestCase):
             self.assertEqual(result["physical_hil"], "not_executed")
             self.assertEqual("swap-copy" in result["cases"], board.name == "board.toml"
                              and board.parent.name == "stm32f407g-disc1")
+            orders = {o["id"]: o for o in result["work_orders"]}
+            self.assertIn("state-marker", orders)
+            self.assertEqual(result["uart"]["baud"], 115200)
+            if board.name == "two-stage.toml":
+                self.assertEqual(result["ranges"]["root_floor"], [0x08010000, 0x10000])
+                self.assertIn("stage1-reject", orders)
+                self.assertIn("stage1-floor", orders)
+                self.assertNotIn("download-checkpoint", orders)
+            elif result["strategy"] == "swap":
+                self.assertEqual(result["ranges"]["scratch"], [0x080e0000, 0x20000])
+                self.assertIn("swap-restore-old", orders)
+                self.assertEqual({orders[k]["regions"][0] for k in ("swap-save", "swap-install", "swap-restore")},
+                                 {"scratch", "primary", "secondary"})
+            else:
+                self.assertEqual(result["ranges"]["primary"], [0x08010800, 0xf800])
+                self.assertIn("direct-rescue-reinstall", orders)
+                self.assertEqual(orders["download-checkpoint"]["address_windows"], [[0x08010c00, 1024]])
+                self.assertEqual(orders["state-marker"]["address_windows"], [[0x08010214, 4], [0x08010614, 4]])
+                self.assertEqual(orders["direct-rescue-reinstall"]["address_windows"], [[0x08010a00, 0xf600]])
 
 
 if __name__ == "__main__":
     if "--model" in sys.argv:
-        print(json.dumps(station_response(json.load(sys.stdin), sys.argv[2] if len(sys.argv) > 2 else None)))
+        print(json.dumps(station_response(json.load(sys.stdin), sys.argv[-1] if len(sys.argv) > 2 else None)))
     else:
         unittest.main()
