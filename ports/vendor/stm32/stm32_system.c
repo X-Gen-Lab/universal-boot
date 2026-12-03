@@ -126,13 +126,23 @@ void uff_stm32_uart_open(void) {
     REG32(USART2 + 0x14u) = 0u;
     REG32(USART2 + 8u) = (UFF_BOARD_HSI + 57600u) / 115200u;
     UART_CR1 = (1u << 13) | (1u << 3) | (1u << 2);
+    uff_stm32_ticks_start();
+}
+
+void uff_stm32_ticks_start(void) {
     REG32(0xe000e014u) = UFF_BOARD_HSI / 100u - 1u;
     REG32(0xe000e018u) = 0;
     REG32(0xe000e010u) = 5u; /* core clock, no interrupt */
 }
 
-bool uff_stm32_uart_tick(void) {
+bool uff_stm32_tick(void) {
     return (REG32(0xe000e010u) & (1u << 16)) != 0;
+}
+
+void uff_stm32_ticks_stop(void) {
+    REG32(0xe000e010u) = 0;
+    REG32(0xe000e014u) = 0;
+    REG32(0xe000e018u) = 0;
 }
 
 bool uff_stm32_uart_receive(uint8_t* byte) {
@@ -168,7 +178,7 @@ uff_status_t uff_stm32_uart_send(const uint8_t* data, size_t length) {
 }
 
 void uff_stm32_uart_close(void) {
-    REG32(0xe000e010u) = 0;
+    uff_stm32_ticks_stop();
     UART_CR1 = 0u;
     APB1ENR &= ~(1u << 17);
 #if UFF_BOARD_F1

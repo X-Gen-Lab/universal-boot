@@ -262,3 +262,19 @@ uff_status_t uff_boot_request_update(uff_engine_t* e) {
     e->status.recovery_requested = true;
     return uff_tx_save(e);
 }
+
+uff_status_t uff_boot_cancel_update_request(uff_engine_t* e) {
+    if (e == NULL || !e->open || e->status.phase != UFF_PHASE_IDLE) {
+        return UFF_ERR_STATE;
+    }
+    if (!e->status.recovery_requested) {
+        return UFF_OK;
+    }
+    uff_image_t confirmed;
+    uff_status_t result = uff_boot_get_confirmed(e, &confirmed);
+    if (result != UFF_OK) {
+        return result;
+    }
+    e->status.recovery_requested = false;
+    return uff_tx_save(e);
+}

@@ -14,6 +14,9 @@ extern "C" {
 
 /** Request boot maintenance and let the caller enter a safe state and reset. */
 uff_status_t uff_app_request_update(uff_engine_t* engine);
+/** Withdraw the local request before admission, subject to the Boot contract.
+ */
+uff_status_t uff_app_cancel_update_request(uff_engine_t* engine);
 /** Submit an application-downloaded slot for independent boot verification. */
 uff_status_t uff_app_set_pending(uff_engine_t* engine, uint64_t transaction,
                                  uff_slot_role_t slot);

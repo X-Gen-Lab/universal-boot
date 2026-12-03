@@ -45,7 +45,9 @@ def qualify_cpu(out, cpu, board_build, key, public):
     boot_ld, app_ld = out / "boot.ld", out / "app.ld"
     boot_ld.write_text(board.linker(0, 65536, config))
     app_ld.write_text(board.linker(0x10200, 16000, config))
-    run(gcc + ["-T", app_ld, base / "probe_entry.S", base / "probe_app.c", "-o", out / "app.elf"])
+    firmware = ROOT / "examples/firmware"
+    run(gcc + ["-I" + str(firmware), "-T", app_ld, base / "probe_entry.S", base / "probe_app.c",
+               firmware / "reference_self_test.c", platform / "stm32_system.c", "-o", out / "app.elf"])
     run(["arm-none-eabi-objcopy", "-O", "binary", out / "app.elf", out / "app.bin"])
     image = uff_image.pack_image(key, (out / "app.bin").read_bytes(),
                                  vendor=1, product=2, component=3, key_id=7,
@@ -61,7 +63,8 @@ def qualify_cpu(out, cpu, board_build, key, public):
                "-semihosting-config", "enable=on,target=native", "-kernel", out / "boot.elf",
                "-device", f"loader,file={blob},addr=0x10000,force-raw=on"]
     result = run(command, capture=True, stderr=subprocess.STDOUT, timeout=20)
-    if "UFF_QEMU_SIGNED_HANDOFF_PASS" not in result.stdout:
+    if not all(mark in result.stdout for mark in ("UFF_QEMU_SIGNED_HANDOFF_PASS",
+                                                  "UFF_QEMU_APP_TIMEBASE_PASS")):
         raise RuntimeError("missing signed application handoff output: " + result.stdout)
     (out / "qemu.log").write_text(result.stdout)
     print(machine, result.stdout.strip(), flush=True)

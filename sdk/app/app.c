@@ -12,6 +12,10 @@ uff_status_t uff_app_request_update(uff_engine_t* engine) {
     return uff_boot_request_update(engine);
 }
 
+uff_status_t uff_app_cancel_update_request(uff_engine_t* engine) {
+    return uff_boot_cancel_update_request(engine);
+}
+
 uff_status_t uff_app_set_pending(uff_engine_t* engine, uint64_t transaction,
                                  uff_slot_role_t slot) {
     return uff_update_set_pending(engine, transaction, slot);

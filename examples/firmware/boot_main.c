@@ -71,6 +71,10 @@ void uff_firmware_main(void) {
         return;
     }
 #endif
+    if (uff_reference_maintenance(&s_engine, &admitted) != UFF_OK) {
+        /* IWDG resets and reopens the last durable request. */
+        return;
+    }
     if (admitted && !s_engine.status.has_confirmed &&
         s_engine.status.transaction_id == 0) {
         /* A blank APP remains in rescue. Enrollment itself re-verifies
@@ -116,7 +120,7 @@ void uff_firmware_main(void) {
     unsigned idle_ticks = 0;
     for (;;) {
         uff_stm32_watchdog_feed();
-        if (uff_stm32_uart_tick() && idle_ticks < 10u && ++idle_ticks == 10u) {
+        if (uff_stm32_tick() && idle_ticks < 10u && ++idle_ticks == 10u) {
             uff_stream_reset(&s_stream);
         }
         if (s_engine.status.phase == UFF_PHASE_INSTALLING ||

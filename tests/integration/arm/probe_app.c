@@ -6,6 +6,7 @@
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen-Lab
  */
+#include "reference.h"
 #include "semihost.h"
 
 void uff_firmware_main(void) {
@@ -21,5 +22,10 @@ void uff_firmware_main(void) {
         (*(volatile const uint32_t*)0xe000e200u & 1u)) {
         uff_test_exit("UFF_QEMU_INVALID_CPU_STATE\n", 5);
     }
-    uff_test_exit("UFF_QEMU_SIGNED_HANDOFF_PASS\n", 0);
+    if (!uff_product_self_test() ||
+        (*(volatile const uint32_t*)0xe000e010u & 3u)) {
+        uff_test_exit("UFF_QEMU_APP_TIMEBASE_FAILED\n", 6);
+    }
+    uff_test_exit("UFF_QEMU_APP_TIMEBASE_PASS\nUFF_QEMU_SIGNED_HANDOFF_PASS\n",
+                  0);
 }

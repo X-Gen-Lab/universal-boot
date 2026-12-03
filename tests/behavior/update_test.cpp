@@ -4,7 +4,8 @@
  * \author          X-Gen-Lab
  */
 #include "native/flash_model.h"
-#include "uff/boot.h"
+#include "reference.h"
+#include "uff/app.h"
 #include "update_vectors.h"
 
 #include <gmock/gmock.h>
@@ -1142,4 +1143,270 @@ TEST_F(Update, StagedOtaRequiresDurableSourceAndCompletedReplayIsHarmless) {
     EXPECT_EQ(uff_update_set_pending(&engine, 2, UFF_SLOT_SECONDARY), UFF_OK);
     EXPECT_EQ(bytes, before);
 }
+TEST_F(Update, LocalMaintenanceCancelIsDurableAndIdempotent) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    open(UFF_INSTALL_DIRECT);
+    uff_boot_target_t run{};
+    EXPECT_EQ(uff_boot_select(&engine, &run), UFF_ERR_STATE);
+    ASSERT_EQ(uff_app_cancel_update_request(&engine), UFF_OK);
+    const auto writes = flash.programmed_bytes;
+    open(UFF_INSTALL_DIRECT);
+    EXPECT_EQ(uff_app_cancel_update_request(&engine), UFF_OK);
+    EXPECT_EQ(flash.programmed_bytes, writes);
+    ASSERT_EQ(uff_boot_select(&engine, &run), UFF_OK);
+    EXPECT_FALSE(run.trial);
+    EXPECT_EQ(run.transaction_id, 1u);
+}
+
+TEST_F(Update, MaintenanceCancelLeavesRecoveryAndActiveDirectUntouched) {
+    open(UFF_INSTALL_DIRECT);
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    bool admitted = false;
+    const auto blank = bytes;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_TRUE(engine.status.recovery_requested);
+    EXPECT_EQ(uff_boot_cancel_update_request(&engine), UFF_ERR_NOT_FOUND);
+    EXPECT_EQ(bytes, blank);
+    ASSERT_EQ(uff_update_begin(&engine, 2, kNew, sizeof kNew), UFF_OK);
+    const auto active = bytes;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(uff_app_cancel_update_request(&engine), UFF_ERR_STATE);
+    EXPECT_EQ(bytes, active);
+    ASSERT_EQ(uff_update_abort(&engine, 2), UFF_OK);
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    const auto rescue = bytes;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(uff_app_cancel_update_request(&engine), UFF_ERR_STATE);
+    EXPECT_EQ(bytes, rescue);
+    EXPECT_TRUE(engine.status.recovery_requested);
+}
+
+class BoardMaintenance : public Update {
+  protected:
+    static BoardMaintenance* running;
+    ::testing::StrictMock<::testing::MockFunction<bool()>> button;
+    unsigned since_tick = 0, tick_interval = 1;
+    unsigned polls = 0, feeds = 0;
+    bool timer_active = false;
+
+    void SetUp() override {
+        Update::SetUp();
+        running = this;
+    }
+    void TearDown() override {
+        running = nullptr;
+    }
+
+  public:
+    static void start_timer() {
+        ASSERT_FALSE(running->timer_active);
+        running->timer_active = true;
+        running->since_tick = 0;
+    }
+    static void stop_timer() {
+        ASSERT_TRUE(running->timer_active);
+        running->timer_active = false;
+    }
+    static bool tick() {
+        EXPECT_TRUE(running->timer_active);
+        ++running->polls;
+        if (++running->since_tick == running->tick_interval) {
+            running->since_tick = 0;
+            return true;
+        }
+        return false;
+    }
+    static bool physical_button() {
+        return running->button.Call();
+    }
+    static void feed() {
+        ++running->feeds;
+    }
+};
+
+BoardMaintenance* BoardMaintenance::running = nullptr;
+
+TEST_F(BoardMaintenance, NoOperatorReturnsToVerifiedAppWithOneWindow) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    const auto before = flash.programmed_bytes;
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    EXPECT_EQ(flash.programmed_bytes, before);
+    open(UFF_INSTALL_DIRECT);
+    tick_interval = 3;
+    EXPECT_CALL(button, Call())
+        .Times(500)
+        .WillRepeatedly(::testing::Return(false));
+    bool admitted = false;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(polls, 1500u);
+    EXPECT_EQ(feeds, 500u);
+    EXPECT_FALSE(timer_active);
+    open(UFF_INSTALL_DIRECT);
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_EQ(polls, 1500u);
+    uff_boot_target_t target{};
+    ASSERT_EQ(uff_boot_select(&engine, &target), UFF_OK);
+    EXPECT_FALSE(target.trial);
+    EXPECT_STREQ(target.image.version, "1.1.0");
+}
+
+TEST_F(BoardMaintenance, DebouncedButtonDuringWindowClaimsOnlyThisBoot) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    EXPECT_CALL(button, Call()).WillOnce([this] {
+        // Reconstruct the exact reset outcome while the physical window is
+        // open.
+        uff_engine_t next_boot{};
+        EXPECT_EQ(uff_engine_open(&next_boot, &cfg), UFF_OK);
+        EXPECT_FALSE(next_boot.status.recovery_requested);
+        uff_boot_target_t old{};
+        EXPECT_EQ(uff_boot_select(&next_boot, &old), UFF_OK);
+        return true;
+    });
+    bool admitted = false;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_TRUE(admitted);
+    EXPECT_FALSE(timer_active);
+    admitted = false;
+    open(UFF_INSTALL_DIRECT);
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(polls, 1u);
+}
+
+TEST_F(BoardMaintenance, ButtonHeldAtResetConsumesRequestWithoutWaiting) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    bool admitted = true;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_TRUE(admitted);
+    open(UFF_INSTALL_DIRECT);
+    admitted = false;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_FALSE(admitted);
+    EXPECT_FALSE(engine.status.recovery_requested);
+    EXPECT_EQ(polls, 0u);
+}
+
+TEST_F(BoardMaintenance, TransientReadAndInterruptedCancelRetryAfterReset) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    bool admitted = false;
+    for (auto event : {UFF_FLASH_READ, UFF_FLASH_ERASE}) {
+        uff_flash_model_cut_after(&flash, event, 0);
+        EXPECT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_ERR_IO);
+        EXPECT_FALSE(admitted);
+        EXPECT_EQ(polls, 0u);
+        uff_flash_model_reset(&flash);
+        open(UFF_INSTALL_DIRECT);
+        EXPECT_TRUE(engine.status.recovery_requested);
+    }
+    EXPECT_CALL(button, Call())
+        .Times(500)
+        .WillRepeatedly(::testing::Return(false));
+    const auto before_sync = flash.sync_count;
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    const auto fences = flash.sync_count - before_sync;
+    ASSERT_GT(fences, 0u);
+    uff_boot_target_t target{};
+    EXPECT_EQ(uff_boot_select(&engine, &target), UFF_OK);
+    EXPECT_FALSE(target.trial);
+    // NOR has already programmed the final marker when its sync reply is lost.
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    uff_flash_model_cut_after(&flash, UFF_FLASH_SYNC, fences - 1);
+    EXPECT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_ERR_IO);
+    EXPECT_FALSE(engine.open);
+    uff_flash_model_reset(&flash);
+    open(UFF_INSTALL_DIRECT);
+    EXPECT_FALSE(engine.status.recovery_requested);
+    ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+    EXPECT_EQ(polls, 500u);
+    EXPECT_EQ(uff_boot_select(&engine, &target), UFF_OK);
+}
+
+TEST_F(BoardMaintenance,
+       UnavailableConfirmedImageRetainsRequestForPhysicalRescue) {
+    open(UFF_INSTALL_DIRECT);
+    factory();
+    ASSERT_EQ(uff_app_request_update(&engine), UFF_OK);
+    // Model lost application media, leaving the committed request intact.
+    ASSERT_EQ(uff_partition_erase(&part[2], 0, part[2].size), UFF_OK);
+    const auto lost = bytes;
+    for (bool initial : {false, true}) {
+        bool admitted = initial;
+        ASSERT_EQ(uff_reference_maintenance(&engine, &admitted), UFF_OK);
+        EXPECT_EQ(admitted, initial);
+        EXPECT_TRUE(engine.status.recovery_requested);
+        EXPECT_EQ(bytes, lost);
+        EXPECT_EQ(polls, 0u);
+    }
+    uff_boot_target_t target{};
+    EXPECT_EQ(uff_boot_select(&engine, &target), UFF_ERR_STATE);
+}
+
+TEST_F(BoardMaintenance,
+       TrialConfirmationRequiresProgressOfTheProductTimebase) {
+    open(UFF_INSTALL_SWAP);
+    factory();
+    receive(image(2), 2);
+    ASSERT_EQ(uff_update_activate(&engine, 2), UFF_OK);
+    settle();
+    uff_boot_target_t target{};
+    ASSERT_EQ(uff_boot_select(&engine, &target), UFF_OK);
+    ASSERT_TRUE(target.trial);
+    const auto floor = engine.status.security_floor;
+    const auto trial = bytes;
+    uff_mailbox_t handoff{UFF_MAIL_MAGIC, target};
+    auto vectors = static_cast<uintptr_t>(target.image.link_address);
+    EXPECT_EQ(
+        uff_reference_start_app(&engine, &cfg, &handoff, vectors, vectors + 4u),
+        UFF_ERR_STATE);
+    EXPECT_EQ(polls, 0u);
+    tick_interval = 0;
+    EXPECT_EQ(
+        uff_reference_start_app(&engine, &cfg, &handoff, vectors, vectors),
+        UFF_ERR_STATE);
+    EXPECT_FALSE(timer_active);
+    EXPECT_EQ(bytes, trial);
+    open(UFF_INSTALL_SWAP);
+    EXPECT_EQ(engine.status.phase, UFF_PHASE_TRIAL);
+    EXPECT_EQ(engine.status.security_floor, floor);
+    ASSERT_EQ(uff_boot_select(&engine, &target), UFF_OK);
+    handoff.target = target;
+    tick_interval = 2;
+    ASSERT_EQ(
+        uff_reference_start_app(&engine, &cfg, &handoff, vectors, vectors),
+        UFF_OK);
+    EXPECT_FALSE(timer_active);
+    EXPECT_EQ(feeds, 0u);
+    open(UFF_INSTALL_SWAP);
+    EXPECT_EQ(engine.status.last_result, UFF_RESULT_CONFIRMED);
+}
 }  // namespace
+
+extern "C" void uff_stm32_ticks_start(void) {
+    BoardMaintenance::start_timer();
+}
+extern "C" void uff_stm32_ticks_stop(void) {
+    BoardMaintenance::stop_timer();
+}
+extern "C" bool uff_stm32_tick(void) {
+    return BoardMaintenance::tick();
+}
+extern "C" bool uff_stm32_maintenance(void) {
+    return BoardMaintenance::physical_button();
+}
+extern "C" void uff_stm32_watchdog_feed(void) {
+    BoardMaintenance::feed();
+}
