@@ -18,3 +18,5 @@ source_language: zh_CN
 - 实板 HIL 需要板卡修订、芯片和探头身份、同一映像、受控电源及现场记录。当前物理验收状态为 `not_executed`。
 
 产品投产前应按板卡验证电气掉电、看门狗、真实通信、Flash 保护和业务自检。按实际执行的层级引用证据。[验证边界](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/reference/qualification.md) · [硬件验收步骤](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hardware-qualification.md)
+
+三种参考装配列出 17 条 APP 工单和 4 条独立 Stage 0 工单。安排现场试验时，对照每个恢复场景所需的触发、观测接口与验收记录。[逐项工单对照](https://github.com/X-Gen-Lab/universal-boot/blob/main/docs/guides/hil-coverage.md)
