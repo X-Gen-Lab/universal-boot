@@ -7,6 +7,10 @@
 #include "uff/boot.h"
 #include "update_vectors.h"
 
+extern "C" {
+#include "../../src/update/internal.h"
+}
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -304,6 +308,7 @@ TEST_F(Update, UncertainFinalReadCanRetryTheSameSwapWithoutAnotherErase) {
                             const uff_image_t*) {
         return static_cast<Entry*>(ctx)->Call();
     };
+    open(UFF_INSTALL_SWAP);
     EXPECT_CALL(entry, Call()).WillOnce(::testing::Return(UFF_ERR_IO));
     const auto before = bytes;
     EXPECT_EQ(uff_engine_step(&engine), UFF_ERR_IO);
@@ -424,6 +429,44 @@ TEST_F(Update, AppStagedImageIsRecheckedAtActivationAndEachBoot) {
 
 class StrategyTest : public Update,
                      public ::testing::WithParamInterface<uff_strategy_t> {};
+
+TEST_P(StrategyTest, TransitionTableRejectsStrategyMismatchesBeforeCommit) {
+    const auto strategy = GetParam();
+    open(strategy);
+    receive(image(2), 1);
+    const auto before = bytes;
+    const auto erases = flash.erased_bytes;
+    const auto writes = flash.programmed_bytes;
+    const auto fences = flash.sync_count;
+
+    // Operations assemble the proposed fields before requesting a phase edge.
+    // Exercise the commit gate itself in addition to the public lifecycle.
+    auto reject = [&](uff_phase_t from, uff_phase_t to) {
+        SCOPED_TRACE(::testing::Message() << from << " -> " << to);
+        open(strategy);
+        engine.status.phase = from;
+        EXPECT_EQ(uff_tx_move(&engine, to), UFF_ERR_STATE);
+        EXPECT_FALSE(engine.open);
+        EXPECT_EQ(bytes, before);
+        EXPECT_EQ(flash.erased_bytes, erases);
+        EXPECT_EQ(flash.programmed_bytes, writes);
+        EXPECT_EQ(flash.sync_count, fences);
+    };
+    if (strategy == UFF_INSTALL_DIRECT) {
+        reject(UFF_PHASE_IDLE, UFF_PHASE_READY);
+        reject(UFF_PHASE_RECOVERY, UFF_PHASE_READY);
+    }
+    if (strategy == UFF_INSTALL_COPY || strategy == UFF_INSTALL_SWAP) {
+        reject(UFF_PHASE_READY, UFF_PHASE_TRIAL);
+    } else {
+        reject(UFF_PHASE_READY, UFF_PHASE_INSTALLING);
+        reject(UFF_PHASE_INSTALLING, UFF_PHASE_TRIAL);
+    }
+    if (strategy != UFF_INSTALL_SWAP) {
+        reject(UFF_PHASE_TRIAL, UFF_PHASE_REVERTING);
+    }
+    reject(UFF_PHASE_CONFIRMING, UFF_PHASE_REVERTING);
+}
 
 TEST_P(StrategyTest, SelfTestCommitsOnlyRunningIdentityAndRaisesFloor) {
     open(GetParam());
