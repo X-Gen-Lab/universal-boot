@@ -7,10 +7,6 @@
 #include "uff/boot.h"
 #include "update_vectors.h"
 
-extern "C" {
-#include "../../src/update/internal.h"
-}
-
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -21,6 +17,10 @@ extern "C" {
 #include <random>
 #include <set>
 #include <vector>
+
+extern "C" {
+#include "../../src/update/internal.h"
+}
 
 namespace {
 class Update : public ::testing::Test {
