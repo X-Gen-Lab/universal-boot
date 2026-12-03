@@ -175,6 +175,41 @@ class ReleaseAttachment(unittest.TestCase):
         self.assertFalse(self.checksums.exists())
         self.assertEqual(self.release.uploads, [])
 
+    def test_partial_source_archive_must_match_frozen_files_modes_and_symlinks(self):
+        local = self.work / f"universal-boot-source-{TAG}.tar.gz"
+        remote = self.release.directory / local.name
+        self.files = [local]
+
+        def write_source(path, *, payload=b"tracked source", mode=0o755, target="boot.c", repack=False):
+            regular = tarfile.TarInfo("project/boot.c")
+            regular.size = len(payload)
+            regular.mode = mode
+            link = tarfile.TarInfo("project/default.c")
+            link.type = tarfile.SYMTYPE
+            link.linkname = target
+            entries = [(regular, io.BytesIO(payload)), (link, None)]
+            if repack:
+                entries.reverse()
+            with tarfile.open(path, "w:gz") as archive:
+                for member, data in entries:
+                    member.mtime = 1720000000 if repack else 0
+                    archive.addfile(member, data)
+
+        write_source(local)
+        for change in ({"payload": b"earlier source"}, {"mode": 0o644}, {"target": "legacy.c"}):
+            with self.subTest(change=change):
+                write_source(remote, **change)
+                with self.assertRaisesRegex(ValueError, "published source differs"):
+                    self.attach()
+                self.assertEqual(self.release.uploads, [])
+                self.assertFalse(self.checksums.exists())
+
+        write_source(remote, repack=True)
+        self.assertNotEqual(local.read_bytes(), remote.read_bytes())
+        self.attach()
+        self.assertEqual(self.release.uploads, [MANIFEST])
+        self.assertEqual(self.read_public_assets()[local.name], hashlib.sha256(remote.read_bytes()).hexdigest())
+
     def test_truncated_gzip_footer_and_empty_tar_are_rejected_before_sealing(self):
         local = self.work / "firmware.tar.gz"
         remote = self.release.directory / local.name

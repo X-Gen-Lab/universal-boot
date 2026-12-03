@@ -23,6 +23,24 @@ def validate_asset(path):
                 raise ValueError(f"empty release archive: {path.name}")
 
 
+def source_contents(path):
+    """Compare the source tree the way Git tracks it, independent of tar metadata."""
+    entries = {}
+    with tarfile.open(path) as archive:
+        for member in archive:
+            if member.name in entries:
+                raise ValueError(f"duplicate source archive entry: {member.name}")
+            if member.isfile():
+                with archive.extractfile(member) as src:
+                    entries[member.name] = ("file", bool(member.mode & 0o111),
+                                            hashlib.file_digest(src, "sha256").hexdigest())
+            elif member.issym():
+                entries[member.name] = ("symlink", member.linkname)
+            elif not member.isdir():
+                raise ValueError(f"unsupported source archive entry: {member.name}")
+    return entries
+
+
 def attach(repo, tag, manifest, files, temp):
     names = [path.name for path in files]
     if len(set(names)) != len(names) or manifest in names or Path(manifest).name != manifest:
@@ -56,6 +74,8 @@ def attach(repo, tag, manifest, files, temp):
         if path.name in existing:
             asset = original(path.name)
             validate_asset(asset)
+            if path.name.startswith("universal-boot-source-") and source_contents(asset) != source_contents(path):
+                raise ValueError(f"published source differs from the tagged tree: {path.name}")
         else:
             if manifest in existing:
                 raise ValueError(f"published checksum list precedes missing {path.name}")
