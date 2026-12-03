@@ -46,6 +46,8 @@ if(TARGET uff_native)
         "UFF_NATIVE_TEST_BINARY=$<TARGET_FILE:uff_native>")
     uff_python_test(release.integration tests/integration/release_test.py
         --native $<TARGET_FILE:uff_native>)
+    uff_python_test(recovery.history tests/integration/recovery_history.py
+        replay $<TARGET_FILE:uff_native>)
     uff_python_test(protocol.native tests/integration/protocol_native.py
         --native $<TARGET_FILE:uff_native>)
 endif()

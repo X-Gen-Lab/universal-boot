@@ -107,9 +107,9 @@ def write_fixture(archive, samples, snapshots, provenance):
                                                sort_keys=True, indent=2) + "\n")
 
 
-def build_checkpoint(args, work):
-    source = args.baseline_source.resolve(strict=True)
-    library = args.baseline_library.resolve(strict=True)
+def build_checkpoint(source, library, work):
+    source = source.resolve(strict=True)
+    library = library.resolve(strict=True)
     port = source / "ports/native"
     version = (source / "VERSION").read_text().strip()
     binary = work / "baseline-checkpoint"
@@ -167,7 +167,7 @@ def retained_replay(receipt, work, python, native, boot_version):
 
 def qualify(args, work, staging):
     files, inputs = collect_inputs(args)
-    checkpoint, capture_provenance = build_checkpoint(args, work)
+    checkpoint, capture_provenance = build_checkpoint(args.baseline_source, args.baseline_library, work)
     if inputs["baseline"]["device"]["version"] != capture_provenance["boot_version"]:
         raise ValueError("baseline checkpoint source version differs from the requested native version")
     runtimes = {}

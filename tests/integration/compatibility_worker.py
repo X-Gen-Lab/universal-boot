@@ -89,7 +89,7 @@ def device_argv(native, key, flash, strategy="swap", component=1, app="manual"):
 
 
 def image_fields(image, key):
-    return json.loads(execute("uff_image", "verify", "--public", key, "--input", image))
+    return uff_image.verify_image(image.read_bytes(), key.read_bytes())
 
 
 def confirmation(client, expected, transaction=None):
@@ -189,15 +189,18 @@ def deploy(native, samples, case):
 CHECKPOINTS = ("downloading", "ready", "install-start", "swap-scratch", "swap-primary", "trial", "confirming")
 
 
-def observe(helper, flash, key, operation="read"):
-    proc = subprocess.run([helper, flash, key, operation], text=True, capture_output=True, timeout=15)
+def observe(helper, flash, key, operation="read", strategy=None):
+    command = [helper, flash, key, operation]
+    if strategy is not None:
+        command.append(strategy)
+    proc = subprocess.run(command, text=True, capture_output=True, timeout=15)
     require(proc.returncode == 0, f"checkpoint {operation}: {proc.stderr}")
     result = json.loads(proc.stdout)
     result["phase"] = uff_update.PHASES[result.pop("phase_id")]
     return result
 
 
-def capture(native, helper, samples):
+def capture(native, helper, samples, transaction=TRANSACTION):
     key = samples / "image.sec1"
     flash = samples / "capture.nor"
     previous = samples / "previous.ufi"
@@ -210,11 +213,11 @@ def capture(native, helper, samples):
     def save(label, journal, wire=None):
         snapshot = samples / (label + ".nor")
         # The process which advanced this medium has already exited. A second
-        # RC1 reader must reopen exactly this file, with no journal writes.
+        # historical reader must reopen exactly this file, with no journal writes.
         digest = sha256(snapshot)
         readback = observe(helper, snapshot, key)
         require(journal == readback and digest == sha256(snapshot), (journal, readback))
-        require(readback["transaction"] == TRANSACTION and readback["security_floor"] == PREVIOUS_FLOOR,
+        require(readback["transaction"] == transaction and readback["security_floor"] == PREVIOUS_FLOOR,
                 (label, readback))
         if wire is not None:
             for field in ("phase", "committed", "transaction", "install_offset", "attempts", "security_floor"):
@@ -224,12 +227,12 @@ def capture(native, helper, samples):
                         "durable_status": readback, "file": snapshot.name, "sha256": digest})
 
     with uff_update.open_client(command=device_argv(native, key, flash)) as client:
-        client.begin(TRANSACTION, envelope(image))
+        client.begin(transaction, envelope(image))
         raw = image.read_bytes()
         chunk = client.capabilities()["max_chunk"]
         for start in range(0, 4096, chunk):
-            client.write(TRANSACTION, start, raw[start:min(4096, start + chunk)])
-        ack = client.write(TRANSACTION, 4096, raw[4096:4355])
+            client.write(transaction, start, raw[start:min(4096, start + chunk)])
+        ack = client.write(transaction, 4096, raw[4096:4355])
         require(ack == {"committed": 4096, "received": 4355}, ack)
         live = client.status()
     require(live["phase"] == "DOWNLOADING", live)
@@ -237,7 +240,7 @@ def capture(native, helper, samples):
     shutil.copyfile(flash, downloading)
     save("downloading", observe(helper, downloading, key), live)
     with uff_update.open_client(command=device_argv(native, key, flash)) as client:
-        live = client.prepare(image, transaction=TRANSACTION)
+        live = client.prepare(image, transaction=transaction)
     require(live["phase"] == "READY", live)
     ready = samples / "ready.nor"
     shutil.copyfile(flash, ready)
@@ -264,7 +267,7 @@ def capture(native, helper, samples):
     return records
 
 
-def replay(native, samples):
+def replay(native, samples, transaction=TRANSACTION):
     key = samples / "image.sec1"
     image = samples / "control.ufi"
     expected = image_fields(image, key)
@@ -284,22 +287,22 @@ def replay(native, samples):
             with uff_update.open_client(command=device_argv(native, key, flash)) as client:
                 live = client.status()
                 boot = client.device_info()["boot_version"]
-                require(live["transaction"] == before["transaction"] and
+                require(live["transaction"] == before["transaction"] == transaction and
                         live["manifest_digest"] == expected["manifest_digest"], live)
                 if phase == "CONFIRMING":
                     # Open drains the already-authorized confirm before the APP runs.
-                    confirmation(client, expected, TRANSACTION)
+                    confirmation(client, expected, transaction)
                 else:
                     require(live["security_floor"] == PREVIOUS_FLOOR, live)
                     if phase in ("DOWNLOADING", "READY"):
                         require(live["phase"] == phase and
                                 live["received"] == live["committed"] == before["committed"], live)
-                        require(client.prepare(image, transaction=TRANSACTION)["phase"] == "READY", phase)
-                        client.activate(TRANSACTION)
+                        require(client.prepare(image, transaction=transaction)["phase"] == "READY", phase)
+                        client.activate(transaction)
                     else:
                         require(live["phase"] == "TRIAL" and live["attempts"] == before["attempts"] + 1, live)
             with uff_update.open_client(command=device_argv(native, key, flash, app="pass")) as client:
-                confirmed = confirmation(client, expected, TRANSACTION)
+                confirmed = confirmation(client, expected, transaction)
         results.append({"checkpoint": label, "boot_version": boot, "snapshot_sha256": entry["sha256"],
                         "captured": before, "durable_at_capture": entry["durable_status"],
                         "after_restart": live, "confirmation": confirmed})
