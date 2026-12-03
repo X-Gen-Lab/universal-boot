@@ -3,7 +3,7 @@
 	url = https://github.com/google/googletest.git
 [submodule "ext/bearssl"]
 	path = ext/bearssl
-	url = https://www.bearssl.org/git/BearSSL
+	url = https://github.com/merlokk/bearssl.git
 [submodule "tools/image"]
 	path = tools/image
 	url = https://github.com/X-Gen-Lab/universal-boot-tools.git

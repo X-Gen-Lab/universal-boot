@@ -31,3 +31,5 @@ manifest，再写非活动槽并 sync，随后调用 `uff_app_set_pending()`。B
 
 该模型支持主机跨进程的事务和回滚测试。硬件电源切断、物理 Flash 行为、总线
 仲裁及真实 APP 执行需要相应板卡和工装记录。
+
+Native 在 Darwin 同时启用 POSIX 2008 与 Darwin 扩展，以公开 BSD 的非阻塞排他锁接口。BearSSL 仍按 gitlink 固定为 `8ef7680081c61b486622f2d983c0d3d21e83caad`。公开 Git 镜像提供相同提交，可用 `git submodule update --init ext/bearssl` 获取并用 `git submodule status` 核对。
