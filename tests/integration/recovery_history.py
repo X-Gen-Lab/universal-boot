@@ -10,7 +10,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from candidate_qualification import native_device
-from compatibility_matrix import build_checkpoint, sha256
+from compatibility_matrix import build_checkpoint, compare_recoveries, sha256
 import compatibility_worker as worker
 import uff_update
 
@@ -20,6 +20,7 @@ RC1 = "80816ea110b42855a0f8d4f79ba28f0a16803562"
 RC2 = "5bf53b89bedd74c3869c762c857e80f12c39748c"
 RC1_ZIP = "86b205665211b91628400fd70610d71299b4e00e99ea667ee0bcc70ac6ce3c56"
 RC2_ZIP = "9b5a7433f102f5a6a5a346e31fa34ebfa872e03236265ece94ff46f4704c45b8"
+RC2_READBACK = "142c0f8aa416f64d690ae38555eab4323d61cc6715fe38c81837e322fc74b478"
 RC2_SOURCE = "8922c07ac6854442db6eeef82eb5662d92292bf63845782f428fa2216472fb9c"
 TRANSACTION = 43
 PUBLIC = ("image.sec1", "previous.ufi", "control.ufi")
@@ -164,7 +165,9 @@ def replay_edges(native, samples):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
-    commands.add_parser("replay").add_argument("native", type=Path)
+    replay = commands.add_parser("replay")
+    replay.add_argument("native", type=Path)
+    replay.add_argument("--version", help="expected device SemVer (defaults to this checkout)")
     capture = commands.add_parser("capture-rc2")
     capture.add_argument("source_archive", type=Path)
     capture.add_argument("output", type=Path)
@@ -185,12 +188,18 @@ def main():
             capture_rc2(args.source_archive, args.output, work, rc2)
             return
         native = args.native.resolve()
+        expected_version = args.version or (FIXTURES.parents[2] / "VERSION").read_text().strip()
+        receipt = FIXTURES / "rc2-readback.json"
+        worker.require(sha256(receipt) == RC2_READBACK, "original RC2 readback receipt SHA-256 mismatch")
         print(f"Native SHA-256 {sha256(native)}")
         for dest, revision, transaction in ((rc1, RC1, worker.TRANSACTION), (rc2, RC2, TRANSACTION)):
             capture = json.loads((dest / "capture.json").read_text())
             worker.require(capture["inputs"]["device"]["commit"] == revision, "wrong historical writer")
             results = worker.replay(native, dest, transaction)
-            print(f"{revision[:7]}: {len(results)} durable checkpoints resumed and confirmed")
+            worker.require(all(row["boot_version"] == expected_version for row in results), "unexpected reader version")
+            if revision == RC1:
+                compare_recoveries(json.loads(receipt.read_text()), results, expected_version)
+            print(f"{revision[:7]}: {len(results)} durable checkpoints resumed and confirmed by {expected_version}")
         replay_edges(native, rc2)
         print(f"{RC2[:7]}: {len(EDGES)} recovery boundaries passed ({', '.join(EDGES)})")
 

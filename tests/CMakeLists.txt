@@ -37,6 +37,7 @@ endfunction()
 uff_python_test(hil.contract tests/integration/hil_test.py)
 uff_python_test(config.profiles tests/integration/config_test.py)
 uff_python_test(release.attachments tests/integration/release_attachment_test.py)
+uff_python_test(compatibility.receipt tests/integration/compatibility_receipt_test.py)
 uff_python_test(image.tools -m unittest discover -s tools/image/tests -v)
 uff_python_test(host.tools -m unittest discover -s tools/update/tests -v)
 uff_python_test(sdk.relocated tests/integration/sdk_test.py

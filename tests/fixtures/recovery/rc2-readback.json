@@ -1,0 +1,1285 @@
+{
+  "baseline_fixture": {
+    "checkpoint": {
+      "binary_sha256": "f469c676422d46e296a6359f35b9cfb03fedf2c1c5ae2e6ef83622df843097d7",
+      "boot_version": "1.0.0-rc.1",
+      "confirming_fault": "primary read I/O after durable APP confirmation intent",
+      "native_library_sha256": "504fd195c1f485723992855892054c202d3b10578b0cc69ae99938fea2657d0b",
+      "source_sha256": "f8fece2cc4ca2937bf3c12d7661ba0982a3b33fb635aa63b0397cd7a6b66a865"
+    },
+    "filename": "compatibility.86b205665211b916.replay.zip",
+    "sha256": "86b205665211b91628400fd70610d71299b4e00e99ea667ee0bcc70ac6ce3c56"
+  },
+  "inputs": {
+    "baseline": {
+      "device": {
+        "commit": "80816ea110b42855a0f8d4f79ba28f0a16803562",
+        "filename": "uff_native",
+        "sha256": "d12f788d69ae00d97362fd05aac1c1fa96deab17a5e4dabc721702b2dab085af",
+        "version": "1.0.0-rc.1"
+      },
+      "host": {
+        "commit": "de0c8ee024708287259ca5df3ac19eb99d1413b2",
+        "distribution_version": "1.0.0rc1",
+        "filename": "universal_boot_host-1.0.0rc1-py3-none-any.whl",
+        "sha256": "4fd35cdb02210c58cf7fdaf747bc2585be1eee693c24442dfd29103817683ada",
+        "version": "1.0.0-rc.1"
+      },
+      "tools": {
+        "commit": "7ba214cfd89ef5e867381e737cdb1c948faf4b9e",
+        "distribution_version": "1.0.0rc1",
+        "filename": "universal_boot_tools-1.0.0rc1-py3-none-any.whl",
+        "sha256": "2441de97202c53e080add5fb0414fabb0ce5b77160d974a7eefe43f263d36159",
+        "version": "1.0.0-rc.1"
+      }
+    },
+    "candidate": {
+      "device": {
+        "commit": "5bf53b89bedd74c3869c762c857e80f12c39748c",
+        "filename": "uff_native",
+        "sha256": "a523b6a755f4493579bf02c7555746eab376db4f04392763362897089985d54f",
+        "version": "1.0.0-rc.2"
+      },
+      "host": {
+        "commit": "07d9b25a7f3a2dba2f287ec05864b21ffb7cb523",
+        "distribution_version": "1.0.0rc3",
+        "filename": "universal_boot_host-1.0.0rc3-py3-none-any.whl",
+        "sha256": "195880371eab4ce34cb790698edb2f6a02dbb6527a51beda251167733d3fafb9",
+        "version": "1.0.0-rc.3"
+      },
+      "tools": {
+        "commit": "430b76630c303cd8d46c8e1d64e85643ada50cca",
+        "distribution_version": "1.0.0rc2",
+        "filename": "universal_boot_tools-1.0.0rc2-py3-none-any.whl",
+        "sha256": "46e2f5c76b4ba65db3c4827141c44327bcf4d49904fb2b2101b16e1d1617adbe",
+        "version": "1.0.0-rc.2"
+      }
+    }
+  },
+  "matrix": [
+    {
+      "boot_version": "1.0.0-rc.1",
+      "bundle_sha256": "728de0ebf8d630b684c38a0b1b69c7c8eea725e074aceae14cb5842062c0be1b",
+      "device": "baseline",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "baseline",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c559b2744a4b5de6cdd4421213da2eb2907e67fd03fc193168609fc1975ddfb7"
+      },
+      "tools": "baseline"
+    },
+    {
+      "boot_version": "1.0.0-rc.1",
+      "bundle_sha256": "728de0ebf8d630b684c38a0b1b69c7c8eea725e074aceae14cb5842062c0be1b",
+      "device": "baseline",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "candidate",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c559b2744a4b5de6cdd4421213da2eb2907e67fd03fc193168609fc1975ddfb7"
+      },
+      "tools": "baseline"
+    },
+    {
+      "boot_version": "1.0.0-rc.1",
+      "bundle_sha256": "4b4aaa3d69ed19a97ec61005f9e7170fef124fa0a33c24003f791aa0865ed932",
+      "device": "baseline",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "baseline",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c936c34a623b0384be26578dcbc31084d85bd036c75eef512088d07c5c05218e"
+      },
+      "tools": "candidate"
+    },
+    {
+      "boot_version": "1.0.0-rc.1",
+      "bundle_sha256": "4b4aaa3d69ed19a97ec61005f9e7170fef124fa0a33c24003f791aa0865ed932",
+      "device": "baseline",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "candidate",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c936c34a623b0384be26578dcbc31084d85bd036c75eef512088d07c5c05218e"
+      },
+      "tools": "candidate"
+    },
+    {
+      "boot_version": "1.0.0-rc.2",
+      "bundle_sha256": "728de0ebf8d630b684c38a0b1b69c7c8eea725e074aceae14cb5842062c0be1b",
+      "device": "candidate",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "baseline",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c559b2744a4b5de6cdd4421213da2eb2907e67fd03fc193168609fc1975ddfb7"
+      },
+      "tools": "baseline"
+    },
+    {
+      "boot_version": "1.0.0-rc.2",
+      "bundle_sha256": "728de0ebf8d630b684c38a0b1b69c7c8eea725e074aceae14cb5842062c0be1b",
+      "device": "candidate",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "candidate",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c559b2744a4b5de6cdd4421213da2eb2907e67fd03fc193168609fc1975ddfb7"
+      },
+      "tools": "baseline"
+    },
+    {
+      "boot_version": "1.0.0-rc.2",
+      "bundle_sha256": "4b4aaa3d69ed19a97ec61005f9e7170fef124fa0a33c24003f791aa0865ed932",
+      "device": "candidate",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "baseline",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c936c34a623b0384be26578dcbc31084d85bd036c75eef512088d07c5c05218e"
+      },
+      "tools": "candidate"
+    },
+    {
+      "boot_version": "1.0.0-rc.2",
+      "bundle_sha256": "4b4aaa3d69ed19a97ec61005f9e7170fef124fa0a33c24003f791aa0865ed932",
+      "device": "candidate",
+      "devices": {
+        "control": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        },
+        "supply": {
+          "image": {
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "payload_digest": "92e4bf51031eb83de153ae14362024936ac92dc2d75f3c9224fbfc41b345cc08",
+            "security_counter": 7,
+            "version": "2.0.0"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 1
+        }
+      },
+      "host": "candidate",
+      "interlock": [
+        "hold",
+        "hold",
+        "release"
+      ],
+      "rejections": {
+        "errors": {
+          "product": -11,
+          "signature": -10
+        },
+        "unchanged_nor_sha256": "c936c34a623b0384be26578dcbc31084d85bd036c75eef512088d07c5c05218e"
+      },
+      "tools": "candidate"
+    }
+  ],
+  "model": "file-backed-native",
+  "packages": {
+    "baseline": {
+      "manifest": {
+        "components": [
+          {
+            "component_id": 1,
+            "encoding": {
+              "compression": "none",
+              "decoded_sha256": "349ec87cfdd2af529934e86780a4a52d9434942c7c9f23a9e297d2f81a49f72a",
+              "decoded_size": 10503,
+              "delta": "none",
+              "encryption": "none",
+              "version": 1
+            },
+            "key_id": 1,
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "name": "control",
+            "product_id": 1,
+            "requires": {
+              "supply": ">=2.0.0"
+            },
+            "security_counter": 7,
+            "sha256": "349ec87cfdd2af529934e86780a4a52d9434942c7c9f23a9e297d2f81a49f72a",
+            "size": 10503,
+            "vendor_id": 1,
+            "version": "1.4.0+candidate",
+            "wire_sha256": "349ec87cfdd2af529934e86780a4a52d9434942c7c9f23a9e297d2f81a49f72a",
+            "wire_size": 10503
+          },
+          {
+            "component_id": 2,
+            "encoding": {
+              "compression": "zlib",
+              "decoded_sha256": "5d669a2d4242a341fb3a8df21441154f22803ac0675728788c1be0dc035b7747",
+              "decoded_size": 10502,
+              "delta": "none",
+              "encryption": "none",
+              "version": 1
+            },
+            "key_id": 1,
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "name": "supply",
+            "product_id": 1,
+            "requires": {},
+            "security_counter": 7,
+            "sha256": "5d669a2d4242a341fb3a8df21441154f22803ac0675728788c1be0dc035b7747",
+            "size": 10502,
+            "vendor_id": 1,
+            "version": "2.0.0",
+            "wire_sha256": "fe4d21ab268071d4b2f11294eb8bfb3def39b38ca9d7e9a3864237f6b25223ca",
+            "wire_size": 531
+          }
+        ],
+        "fleet": "compatibility",
+        "sequence": 1,
+        "version": "2.0.0-rc.1"
+      },
+      "public_key_sha256": {
+        "image": "6552c4cf8a5fa9b333d764302bfa10b566227df2583ed1f49fe65ddec9738444",
+        "release": "fcd959401eb337fd03bdc96e8bad1c1ddc0c89ee8507ca49b634301ba048629c"
+      },
+      "sha256": "728de0ebf8d630b684c38a0b1b69c7c8eea725e074aceae14cb5842062c0be1b",
+      "verified_by": [
+        "baseline",
+        "candidate"
+      ]
+    },
+    "candidate": {
+      "manifest": {
+        "components": [
+          {
+            "component_id": 1,
+            "encoding": {
+              "compression": "none",
+              "decoded_sha256": "460e326a06488f80c339140ff0ed6d7207dab389d820496797200a154d2c624f",
+              "decoded_size": 10503,
+              "delta": "none",
+              "encryption": "none",
+              "version": 1
+            },
+            "key_id": 1,
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "name": "control",
+            "product_id": 1,
+            "requires": {
+              "supply": ">=2.0.0"
+            },
+            "security_counter": 7,
+            "sha256": "460e326a06488f80c339140ff0ed6d7207dab389d820496797200a154d2c624f",
+            "size": 10503,
+            "vendor_id": 1,
+            "version": "1.4.0+candidate",
+            "wire_sha256": "460e326a06488f80c339140ff0ed6d7207dab389d820496797200a154d2c624f",
+            "wire_size": 10503
+          },
+          {
+            "component_id": 2,
+            "encoding": {
+              "compression": "zlib",
+              "decoded_sha256": "b16352af82436de88ed7cf2291a29af0905bd70ee2c32e567921f59cc8f351bd",
+              "decoded_size": 10502,
+              "delta": "none",
+              "encryption": "none",
+              "version": 1
+            },
+            "key_id": 1,
+            "manifest_digest": "01ce92caea62e8389eb4f3406ff17068c6f8e7aa2569d40379acd1d70bc807eb",
+            "name": "supply",
+            "product_id": 1,
+            "requires": {},
+            "security_counter": 7,
+            "sha256": "b16352af82436de88ed7cf2291a29af0905bd70ee2c32e567921f59cc8f351bd",
+            "size": 10502,
+            "vendor_id": 1,
+            "version": "2.0.0",
+            "wire_sha256": "c2e2aa27220a5876f66d3a22799dbff841934a00040dc3f4905656eaac6e070f",
+            "wire_size": 531
+          }
+        ],
+        "fleet": "compatibility",
+        "sequence": 1,
+        "version": "2.0.0-rc.1"
+      },
+      "public_key_sha256": {
+        "image": "9b537b689970d6292a3688841973afdddc588fdac03c1078e92f0f2fef06a6ca",
+        "release": "a9bc420205185674db4a257b38701fe7278ccc14bd0cf890e3ceb5f4dd92e2be"
+      },
+      "sha256": "4b4aaa3d69ed19a97ec61005f9e7170fef124fa0a33c24003f791aa0865ed932",
+      "verified_by": [
+        "baseline",
+        "candidate"
+      ]
+    }
+  },
+  "physical": "not_executed",
+  "recoveries": [
+    {
+      "after_restart": {
+        "attempts": 0,
+        "committed": 4096,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "PRIMARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 0,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "DOWNLOADING",
+        "received": 4096,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 0,
+        "committed": 4096,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "PRIMARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 0,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "DOWNLOADING",
+        "received": 4355,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "checkpoint": "downloading",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 0,
+        "committed": 4096,
+        "install_offset": 0,
+        "phase": "DOWNLOADING",
+        "received": 4096,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "snapshot_sha256": "38b5106520bacd396d9e03c71ec0f008b608fc81859f578514c52faded150c8a"
+    },
+    {
+      "after_restart": {
+        "attempts": 0,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "PRIMARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 0,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "READY",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 0,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "PRIMARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 0,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "READY",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "checkpoint": "ready",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "READY",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "snapshot_sha256": "ab54035629ec403272c4f474d4000150af18f3ad9e1a3e06941ee5703a88277f"
+    },
+    {
+      "after_restart": {
+        "attempts": 1,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "SECONDARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 65536,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "checkpoint": "install-start",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "snapshot_sha256": "e81173d8a1a40776f73b6cafa67102b67f558eb21ae59fd70f7516e379c5be5b"
+    },
+    {
+      "after_restart": {
+        "attempts": 1,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "SECONDARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 65536,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 1,
+        "transaction": 42
+      },
+      "checkpoint": "swap-scratch",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 1,
+        "transaction": 42
+      },
+      "snapshot_sha256": "4bf37c16747557d4c1a9c885da864b2b9c6bc1c50a5076cb9ef3ac07d0479916"
+    },
+    {
+      "after_restart": {
+        "attempts": 1,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "SECONDARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 65536,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 2,
+        "transaction": 42
+      },
+      "checkpoint": "swap-primary",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 0,
+        "committed": 10503,
+        "install_offset": 0,
+        "phase": "INSTALLING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 2,
+        "transaction": 42
+      },
+      "snapshot_sha256": "1df078fe6cd106981e2c84117a2ee9cb68c6dc9c1a9dda0ae63ce1f1c6f562b6"
+    },
+    {
+      "after_restart": {
+        "attempts": 2,
+        "committed": 10503,
+        "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+        "confirmed_slot": "SECONDARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 65536,
+        "last_result": "NONE",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 1,
+        "committed": 10503,
+        "install_offset": 65536,
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "checkpoint": "trial",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 1,
+        "committed": 10503,
+        "install_offset": 65536,
+        "phase": "TRIAL",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "snapshot_sha256": "4b3bd8f050837c54d1be54f573c74e3685ab9fb41f128181cc78d20b150c652f"
+    },
+    {
+      "after_restart": {
+        "attempts": 1,
+        "committed": 10503,
+        "confirmed_manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "confirmed_slot": "PRIMARY",
+        "download_slot": "SECONDARY",
+        "install_offset": 65536,
+        "last_result": "CONFIRMED",
+        "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+        "phase": "IDLE",
+        "received": 10503,
+        "security_floor": 7,
+        "total": 10503,
+        "transaction": 42
+      },
+      "boot_version": "1.0.0-rc.2",
+      "captured": {
+        "attempts": 1,
+        "committed": 10503,
+        "install_offset": 65536,
+        "phase": "CONFIRMING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "checkpoint": "confirming",
+      "confirmation": {
+        "image": {
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+          "security_counter": 7,
+          "version": "1.4.0+candidate"
+        },
+        "result": "CONFIRMED",
+        "security_floor": 7,
+        "transaction": 42
+      },
+      "durable_at_capture": {
+        "attempts": 1,
+        "committed": 10503,
+        "install_offset": 65536,
+        "phase": "CONFIRMING",
+        "received": 10503,
+        "security_floor": 2,
+        "swap_step": 0,
+        "transaction": 42
+      },
+      "snapshot_sha256": "5d938e6d97c121e392acb823b088e8c38b9c806d05cd2be8a90cf8daf642c71c"
+    }
+  ],
+  "retained_fixture": {
+    "filename": "compatibility.9b3e4a27d488652a.replay.zip",
+    "receipt_sha256": "4000cde2b5cf7ed2f4b50f207f6b0474fe7a61e9fb02a8d0ce0adb15385eecdf",
+    "recoveries": [
+      {
+        "after_restart": {
+          "attempts": 0,
+          "committed": 4096,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "PRIMARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 0,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "DOWNLOADING",
+          "received": 4096,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 0,
+          "committed": 4096,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "PRIMARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 0,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "DOWNLOADING",
+          "received": 4355,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "checkpoint": "downloading",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 0,
+          "committed": 4096,
+          "install_offset": 0,
+          "phase": "DOWNLOADING",
+          "received": 4096,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "snapshot_sha256": "6f2f0a8386915742c88638d12c18484dbc6ee3f8dd49d8ad922215d3ffd826e3"
+      },
+      {
+        "after_restart": {
+          "attempts": 0,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "PRIMARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 0,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "READY",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 0,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "PRIMARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 0,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "READY",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "checkpoint": "ready",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "READY",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "snapshot_sha256": "ce3dc7a9b345e0d2be8478ff8a6a0e5b97758d61133fc4e3e47f59d7d44bdb59"
+      },
+      {
+        "after_restart": {
+          "attempts": 1,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "SECONDARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 65536,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "checkpoint": "install-start",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "snapshot_sha256": "8800c698d8974e44683b67c00c34d58027e14a3826a0bb5c70c9871c83418f42"
+      },
+      {
+        "after_restart": {
+          "attempts": 1,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "SECONDARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 65536,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 1,
+          "transaction": 42
+        },
+        "checkpoint": "swap-scratch",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 1,
+          "transaction": 42
+        },
+        "snapshot_sha256": "8cc9ee076101948e055d394df4c6b61a9c778e72f96735524c7be9134c5fc224"
+      },
+      {
+        "after_restart": {
+          "attempts": 1,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "SECONDARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 65536,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 2,
+          "transaction": 42
+        },
+        "checkpoint": "swap-primary",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 0,
+          "committed": 10503,
+          "install_offset": 0,
+          "phase": "INSTALLING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 2,
+          "transaction": 42
+        },
+        "snapshot_sha256": "5ae7c99323eec38833a0ca40c03e192c82ebcc8992d85d773ad1f41f709767a3"
+      },
+      {
+        "after_restart": {
+          "attempts": 2,
+          "committed": 10503,
+          "confirmed_manifest_digest": "9660e97ac38f5bf306eeafc0d595748c83d05bb30e96fea94f3ce54d4c049e15",
+          "confirmed_slot": "SECONDARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 65536,
+          "last_result": "NONE",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 1,
+          "committed": 10503,
+          "install_offset": 65536,
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "checkpoint": "trial",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 1,
+          "committed": 10503,
+          "install_offset": 65536,
+          "phase": "TRIAL",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "snapshot_sha256": "172f7401c7fd8b1e1032bec5af30a7e80fa9b91f4463fa7a2357815fbd5f20ef"
+      },
+      {
+        "after_restart": {
+          "attempts": 1,
+          "committed": 10503,
+          "confirmed_manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "confirmed_slot": "PRIMARY",
+          "download_slot": "SECONDARY",
+          "install_offset": 65536,
+          "last_result": "CONFIRMED",
+          "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+          "phase": "IDLE",
+          "received": 10503,
+          "security_floor": 7,
+          "total": 10503,
+          "transaction": 42
+        },
+        "boot_version": "1.0.0-rc.2",
+        "captured": {
+          "attempts": 1,
+          "committed": 10503,
+          "install_offset": 65536,
+          "phase": "CONFIRMING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "checkpoint": "confirming",
+        "confirmation": {
+          "image": {
+            "manifest_digest": "b7774cadac9187e5e94a1abf5bbd5fb6908c87efa043019a4a28dc3e1a4b3fb9",
+            "payload_digest": "cc94d6737ee32ada5bf1d1a7ba5ed2dcd5b40c14c1445b73c699f9d458a83023",
+            "security_counter": 7,
+            "version": "1.4.0+candidate"
+          },
+          "result": "CONFIRMED",
+          "security_floor": 7,
+          "transaction": 42
+        },
+        "durable_at_capture": {
+          "attempts": 1,
+          "committed": 10503,
+          "install_offset": 65536,
+          "phase": "CONFIRMING",
+          "received": 10503,
+          "security_floor": 2,
+          "swap_step": 0,
+          "transaction": 42
+        },
+        "snapshot_sha256": "edad2a2ee2bf25fc59ab3e898157d2c854d2d8f60e9ac2df7e3c7f61a55b0acb"
+      }
+    ],
+    "sha256": "9b3e4a27d488652a5d51d4853e2cde351b5280fd4b3cdb67e54a0e15f035dc62"
+  },
+  "schema": 1
+}

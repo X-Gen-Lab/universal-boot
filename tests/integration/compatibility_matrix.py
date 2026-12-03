@@ -147,6 +147,19 @@ def replay_archive(archive, dest, python, native, boot_version, package):
     return results
 
 
+def compare_recoveries(previous, results, boot_version):
+    historical = previous["recoveries"]
+    historical_version = previous["inputs"]["candidate"]["device"]["version"]
+    if any(row.get("boot_version") != historical_version for row in historical):
+        raise ValueError("historical device SemVer differs from its recorded input")
+    if any(row.get("boot_version") != boot_version for row in results):
+        raise ValueError("replay device SemVer differs from the candidate under qualification")
+    # Compare every observation in order. Only the identity of the reader can change.
+    expected = [dict(row, boot_version=boot_version) for row in historical]
+    if results != expected:
+        raise ValueError("retained snapshots disagree with the originally observed device transitions")
+
+
 def retained_replay(receipt, work, python, native, boot_version):
     previous = json.loads(receipt.read_text())
     file = previous["baseline_fixture"]
@@ -159,8 +172,7 @@ def retained_replay(receipt, work, python, native, boot_version):
         raise ValueError("retained replay ZIP differs from its recorded digest")
     results = replay_archive(archive, work / "retained", python, native, boot_version,
                              previous["packages"]["baseline"])
-    if results != previous["recoveries"]:
-        raise ValueError("retained snapshots disagree with the originally observed device transitions")
+    compare_recoveries(previous, results, boot_version)
     return {"receipt_sha256": sha256(receipt), "filename": name, "sha256": file["sha256"],
             "recoveries": results}
 
