@@ -62,3 +62,5 @@ RC2 将整页擦后检查从 64 字节一批调至 256 字节。日志记录仍�
 普通 UFR1 包的打包内存和含压缩、差分、加密组件的工作负载分别评估。已部署主机与工具的公开接口通过 wheel 实际安装验证。设备安全计数器的推进仍由已认证 APP 的确认事务决定。
 
 本次物理验收状态为 `not_executed`。首发实测优先执行 NUCLEO-F103RB 的 UART Direct 救援，再执行 STM32F407G-DISC1 的 Swap 回滚及独立 Stage 0 恢复。现场人员按板卡修订、供电、生产密钥授权和量产复核记录签收。[实板验收](../guides/hardware-qualification.md)
+
+Studio 0.1.1 联测基线接入独立发布的 Tools RC3 和 Host RC4。旧的 RC1 制品仍由两代 Host 部署到两代 Native。候选 Host 的精确 SDK 依赖由 wheel 元数据决定；报告以 `installed_tools` 区分签名方与部署方实际安装的工具，并在 `incompatible_installs` 中记录不可安装的组合。验收驱动需要 Python 包 `packaging`。运行环境默认按 `tests/integration/runtime-requirements.txt` 的固定摘要预取第三方 wheel，再以 `--no-index` 离线安装。已有依赖目录可通过 `--wheelhouse` 提供。

@@ -51,11 +51,22 @@ def run(python, *arguments, cwd):
     return result.stdout.strip()
 
 
-def install(directory, tools, host, expected):
+def accepts_tools(host_wheel, tools_version):
+    from packaging.requirements import Requirement
+
+    with ZipFile(host_wheel) as wheel:
+        meta, = (name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        fields = BytesParser().parsebytes(wheel.read(meta))
+    requirements = [Requirement(r) for r in fields.get_all("Requires-Dist", [])]
+    return all(req.specifier.contains(tools_version, prereleases=True)
+               for req in requirements if req.name == "universal-boot-tools")
+
+
+def install(directory, tools, host, expected, wheelhouse):
     venv.EnvBuilder(with_pip=True).create(directory)
     python = directory / "bin" / "python"
     run(python, "-m", "pip", "--isolated", "--disable-pip-version-check", "install",
-        "--no-index", tools, host, cwd=directory)
+        "--no-index", *(["--find-links", wheelhouse] if wheelhouse else []), tools, host, cwd=directory)
     actual = json.loads(run(python, WORKER, "versions", cwd=directory))
     if actual != expected:
         raise ValueError(f"installed wheel versions {actual} differ from {expected}")
@@ -183,11 +194,17 @@ def qualify(args, work, staging):
     if inputs["baseline"]["device"]["version"] != capture_provenance["boot_version"]:
         raise ValueError("baseline checkpoint source version differs from the requested native version")
     runtimes = {}
+    incompatible = []
     for tools, host in itertools.product(VERSIONS, repeat=2):
         expected = {part: {field: inputs[gen][part][field] for field in ("version", "distribution_version")}
                     for part, gen in (("tools", tools), ("host", host))}
+        if not accepts_tools(files[host]["host"], expected["tools"]["distribution_version"]):
+            if tools == host:
+                raise ValueError(f"{host} Host rejects the matching Tools distribution")
+            incompatible.append({"tools": tools, "host": host, "reason": "Requires-Dist"})
+            continue
         runtimes[tools, host] = install(work / f"env-{tools}-{host}", files[tools]["tools"],
-                                         files[host]["host"], expected)
+                                         files[host]["host"], expected, args.wheelhouse)
 
     samples = {}
     packages = {}
@@ -208,15 +225,16 @@ def qualify(args, work, staging):
     for device, producer, host in itertools.product(VERSIONS, repeat=3):
         case = work / f"run-{device}-{producer}-{host}"
         case.mkdir()
-        # Install the host and signing-tools wheel combination selected by this row.
+        # The producer is independent of the SDK that the receiving Host can install.
         # Both release parsers have independently verified the signed input above.
-        row = json.loads(run(runtimes[producer, host], WORKER, "deploy", files[device]["device"],
+        runtime_tools = producer if (producer, host) in runtimes else host
+        row = json.loads(run(runtimes[runtime_tools, host], WORKER, "deploy", files[device]["device"],
                              samples[producer], case, cwd=work))
         if row["boot_version"] != inputs[device]["device"]["version"]:
             raise ValueError(f"{device} reported unexpected device SemVer {row['boot_version']}")
         if row["bundle_sha256"] != packages[producer]["sha256"]:
             raise ValueError(f"{host} deployed a different package from {producer}")
-        matrix.append(dict(device=device, tools=producer, host=host, **row))
+        matrix.append(dict(device=device, tools=producer, host=host, installed_tools=runtime_tools, **row))
 
     snapshots = json.loads(run(runtimes["baseline", "baseline"], WORKER, "capture", files["baseline"]["device"],
                                checkpoint, samples["baseline"], cwd=work))
@@ -231,7 +249,7 @@ def qualify(args, work, staging):
     name = f"{args.output.stem}.{digest[:16]}.replay.zip"
     archive.rename(staging / name)
     report = {"schema": 1, "model": "file-backed-native", "physical": "not_executed",
-              "inputs": inputs, "packages": packages, "matrix": matrix, "recoveries": recoveries,
+              "inputs": inputs, "packages": packages, "incompatible_installs": incompatible, "matrix": matrix, "recoveries": recoveries,
               "baseline_fixture": {"filename": name, "sha256": digest, "checkpoint": capture_provenance}}
     if args.retained_report:
         report["retained_fixture"] = retained_replay(args.retained_report, work, python, native, version)
@@ -252,6 +270,7 @@ def main():
     parser.add_argument("--baseline-library", type=Path, required=True, help="libuff.a from the same Native build")
     parser.add_argument("--retained-report", type=Path, help="also replay the exact fixtures named by a previous receipt")
     parser.add_argument("--output", type=Path, required=True, help="write JSON and sibling .replay.zip")
+    parser.add_argument("--wheelhouse", type=Path, help="offline third-party runtime dependencies")
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.output.parent.mkdir(parents=True, exist_ok=True)

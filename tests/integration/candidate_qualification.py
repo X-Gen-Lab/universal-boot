@@ -109,6 +109,12 @@ def qualify(args, work, output):
     new_device = native_device(source, work / "candidate-build")
     new_tools = args.candidate_tools or wheel(source / "tools/image", work / "tools-wheel")
     new_host = args.candidate_host or wheel(source / "tools/update", work / "host-wheel")
+    wheelhouse = args.wheelhouse
+    if wheelhouse is None:
+        wheelhouse = work / "runtime-wheels"
+        run(sys.executable, "-m", "pip", "download", "--only-binary=:all:", "--no-deps",
+            "--require-hashes", "--dest", wheelhouse, "-r", ROOT / "tests/integration/runtime-requirements.txt")
+
     retained = ["--retained-report", args.retained_report] if args.retained_report else []
     run(sys.executable, ROOT / "tests/integration/compatibility_matrix.py",
         "--baseline-native", old_device, "--candidate-native", new_device,
@@ -118,7 +124,7 @@ def qualify(args, work, output):
         "--baseline-version", BASE_VERSION, "--candidate-version", (source / "VERSION").read_text().strip(),
         "--candidate-tools-version", (source / "tools/image/VERSION").read_text().strip(),
         "--candidate-host-version", (source / "tools/update/VERSION").read_text().strip(),
-        "--source-commits", revision_file, "--output", output / "compatibility.json", *retained)
+        "--source-commits", revision_file, "--wheelhouse", wheelhouse, "--output", output / "compatibility.json", *retained)
     run(sys.executable, ROOT / "tests/bench/state_cost.py", "--baseline-source", base,
         "--candidate-source", source, "--check-rc2", "--output", output / "state-cost.json")
     for board, profile in (("nucleo-f103rb", "board"), ("stm32f407g-disc1", "board"),
@@ -139,6 +145,7 @@ if __name__ == "__main__":
     parser.add_argument("--candidate-host", type=Path, help="use the actual published Host wheel")
     parser.add_argument("--candidate-commits", type=Path, help="revision map from the release for an extracted source archive")
     parser.add_argument("--retained-report", type=Path, help="replay the exact archive referenced by an earlier qualification")
+    parser.add_argument("--wheelhouse", type=Path, help="pre-fetched runtime dependencies for offline replay")
     args = parser.parse_args()
     if bool(args.candidate_tools) != bool(args.candidate_host):
         parser.error("provide both candidate wheels together")

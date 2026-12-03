@@ -72,6 +72,7 @@ jobs:
           python-version: '3.12'
       - name: Repeat the ARM size and stack measurements
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - run: python -m pip install packaging==25.0
       - name: Install and replay the actual public releases
         run: |
           python tests/integration/release_readback.py --tag "$RELEASE_TAG" --output-dir "$RUNNER_TEMP/readback"

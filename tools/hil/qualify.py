@@ -210,7 +210,7 @@ def waveform(raw, limits):
             "min_mv": min(row[1] for row in samples), "max_mv": max(row[1] for row in samples)}
 
 
-class CapturedStatus:
+class CapturedStatus(uff_update.Client):
     """Adapt one raw request/reply pair to the production host status decoder."""
     def __init__(self, request, response):
         self.sent = uff_update.decode(request)
@@ -242,7 +242,7 @@ def uart_pair(reply, name, output):
 
 
 def uart_status(reply, name, output):
-    return uff_update.Client.status(uart_pair(reply, name, output))
+    return uart_pair(reply, name, output).status()
 
 
 def check_boot(reply, run, output):
