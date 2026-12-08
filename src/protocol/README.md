@@ -31,6 +31,9 @@
 | 10 | REBOOT | transaction u64 | 空，允许启动此事务的候选镜像 |
 | 11 | RESULT | 空 | result u8，transaction u64 |
 | 12 | IMAGE_INFO | 空 | security_counter u32，manifest digest 32 bytes，payload digest 32 bytes，确认版 SemVer ASCII |
+| 13 | DEVICE_UID | 空 | 板级配置的 1–32 个不透明身份字节。缺少身份时返回 UNSUPPORTED。 |
+
+此只读查询不改变 CAPABILITIES 的布局。平台在每次服务初始化后装配唯一身份。身份值只用于比对，认证与可信链路由实际工位提供。Native 的 --fixture-uid 仅供软件工装使用。
 
 CAPABILITIES 的 bit 0 表示下载期间保留活动镜像，bit 1 表示试运行可回滚，bit 2
 表示支持续传。策略依次为 Direct、Copy、Swap、XIP（0 至 3）。槽序号见

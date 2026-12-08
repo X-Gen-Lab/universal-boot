@@ -157,6 +157,36 @@ class ProtocolService : public ::testing::Test {
     }
 };
 
+TEST_F(ProtocolService, OptionalBoardIdentityIsReadOnlyAndBounded) {
+    uff_service_t service{};
+    ASSERT_EQ(uff_service_init(&service, &engine, nullptr, nullptr), UFF_OK);
+    uff_frame_t req{UFF_CMD_DEVICE_UID, 0, nullptr, 0};
+    std::array<uint8_t, UFF_SERVICE_REPLY_MAX> reply{};
+    size_t size;
+    bool reset;
+    uint8_t uid[] = {0xab, 0xcd};
+    size_t uid_size = 0;
+    auto query = [&]() {
+        req.request_id++;
+        EXPECT_EQ(uff_service_dispatch_with_uid(&service, &req, reply.data(),
+                                                reply.size(), &size, &reset,
+                                                uid, uid_size),
+                  UFF_OK);
+        uff_frame_t result{};
+        EXPECT_EQ(uff_frame_decode(reply.data(), size, &result), UFF_OK);
+        EXPECT_FALSE(reset);
+        return result;
+    };
+    EXPECT_EQ(static_cast<int8_t>(query().body[0]), UFF_ERR_UNSUPPORTED);
+    uid_size = 2;
+    auto response = query();
+    ASSERT_EQ(response.body_size, 6u);
+    EXPECT_EQ(response.body[4], 0xab);
+    EXPECT_EQ(response.body[5], 0xcd);
+    uid_size = UFF_DEVICE_UID_MAX + 1;
+    EXPECT_EQ(static_cast<int8_t>(query().body[0]), UFF_ERR_UNSUPPORTED);
+}
+
 TEST_F(ProtocolService, GattRequiresSubscriptionAndFragmentsAtNegotiatedMtu) {
     uff_service_t service{};
     ASSERT_EQ(uff_service_init(&service, &engine, nullptr, nullptr), UFF_OK);

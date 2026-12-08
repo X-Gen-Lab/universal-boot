@@ -24,6 +24,7 @@ typedef struct {
     const char* flash_path;
     const char* key_path;
     const char* ota_path;
+    const char* fixture_uid;
     const char* can_iface;
     uint32_t can_rx, can_tx, can_mtu, can_socket;
     uint32_t vendor, product, component, hardware, key_id;
@@ -85,6 +86,11 @@ static bool parse(int argc, char** argv, options_t* o) {
             o->flash_path = val;
         } else if (!strcmp(key, "--public-key")) {
             o->key_path = val;
+        } else if (!strcmp(key, "--fixture-uid")) {
+            if (!*val || strlen(val) > UFF_DEVICE_UID_MAX) {
+                return false;
+            }
+            o->fixture_uid = val;
         } else if (!strcmp(key, "--app-ota")) {
             o->ota_path = val;
         } else if (!strcmp(key, "--can")) {
@@ -245,8 +251,10 @@ static uff_status_t answer(device_t* d, const uff_frame_t* frame) {
     uint8_t output[UFF_SERVICE_REPLY_MAX];
     size_t n;
     bool reset;
-    uff_status_t r = uff_service_dispatch(&d->service, frame, output,
-                                          sizeof(output), &n, &reset);
+    const char* uid = d->options.fixture_uid;
+    uff_status_t r = uff_service_dispatch_with_uid(
+        &d->service, frame, output, sizeof(output), &n, &reset,
+        (const uint8_t*)uid, uid ? strlen(uid) : 0);
     if (r != UFF_OK) {
         /* Malformed frames with no trustworthy command have no reply. */
         return UFF_OK;
@@ -347,7 +355,8 @@ int main(int argc, char** argv) {
             stderr,
             "usage: uff_native --flash FILE --public-key SEC1_FILE "
             "[--maintenance] [--strategy direct|copy|swap|xip] "
-            "[--self-test manual|pass|rollback] [--app-ota FILE] "
+            "[--fixture-uid TEXT] [--self-test manual|pass|rollback] "
+            "[--app-ota FILE] "
             "[--can IFACE --rx-id N --tx-id N --mtu 8|64] "
             "[--vendor N --product N --component N --hardware N --key-id N]\n");
         return 2;

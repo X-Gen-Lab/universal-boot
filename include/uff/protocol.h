@@ -33,7 +33,8 @@ typedef enum {
     UFF_CMD_ABORT,
     UFF_CMD_REBOOT,
     UFF_CMD_RESULT,
-    UFF_CMD_IMAGE_INFO
+    UFF_CMD_IMAGE_INFO,
+    UFF_CMD_DEVICE_UID
 } uff_command_t;
 
 typedef struct {
@@ -87,6 +88,8 @@ uff_status_t uff_can_feed(uff_can_rx_t* rx, const uint8_t* data, size_t length,
 typedef bool (*uff_authorize_fn)(void* context, uff_command_t command,
                                  uint64_t transaction);
 
+#define UFF_DEVICE_UID_MAX 32u
+
 #define UFF_SERVICE_REPLY_MAX 192u
 
 typedef struct {
@@ -115,6 +118,17 @@ uff_status_t uff_service_dispatch(uff_service_t* service,
                                   const uff_frame_t* request, uint8_t* output,
                                   size_t capacity, size_t* written,
                                   bool* reset_after_tx);
+
+/** Dispatch with a board-supplied, read-only identity on this serialized
+ * connection. UID bytes must remain stable for its lifetime. Pass NULL, 0
+ * when unavailable. Up to UFF_DEVICE_UID_MAX bytes are copied into a reply.
+ * A UID alone does not authenticate a peer. */
+uff_status_t uff_service_dispatch_with_uid(uff_service_t* service,
+                                           const uff_frame_t* request,
+                                           uint8_t* output, size_t capacity,
+                                           size_t* written,
+                                           bool* reset_after_tx,
+                                           const uint8_t* uid, size_t uid_size);
 
 /** Per-connection GATT byte stream. One serialized service owns a link. */
 typedef struct {

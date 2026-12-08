@@ -141,7 +141,8 @@ static bool pending_reset(const uff_update_status_t* state) {
 }
 
 static uff_status_t run(uff_service_t* s, const uff_frame_t* f, uint8_t* out,
-                        size_t* n, bool* reboot) {
+                        size_t* n, bool* reboot, const uint8_t* uid,
+                        size_t uid_size) {
     uff_engine_t* e = s->engine;
     uff_update_status_t state;
     const uint8_t* p = f->body;
@@ -208,6 +209,13 @@ static uff_status_t run(uff_service_t* s, const uff_frame_t* f, uint8_t* out,
         return UFF_ERR_FORMAT;
     }
     switch (f->command) {
+        case UFF_CMD_DEVICE_UID:
+            if (!uid || !uid_size || uid_size > UFF_DEVICE_UID_MAX) {
+                return UFF_ERR_UNSUPPORTED;
+            }
+            memcpy(out, uid, uid_size);
+            *n = uid_size;
+            return UFF_OK;
         case UFF_CMD_DEVICE_INFO:
             return device_info(&e->config->policy, out, n);
         case UFF_CMD_CAPABILITIES:
@@ -246,6 +254,14 @@ uff_status_t uff_service_dispatch(uff_service_t* service,
                                   const uff_frame_t* request, uint8_t* output,
                                   size_t capacity, size_t* written,
                                   bool* reset_after_tx) {
+    return uff_service_dispatch_with_uid(service, request, output, capacity,
+                                         written, reset_after_tx, NULL, 0);
+}
+
+uff_status_t uff_service_dispatch_with_uid(
+    uff_service_t* service, const uff_frame_t* request, uint8_t* output,
+    size_t capacity, size_t* written, bool* reset_after_tx, const uint8_t* uid,
+    size_t uid_size) {
     if (!service || !service->engine || !request || !output || !written ||
         !reset_after_tx || (!request->body && request->body_size)) {
         return UFF_ERR_ARGUMENT;
@@ -274,9 +290,10 @@ uff_status_t uff_service_dispatch(uff_service_t* service,
      * current maintenance grant and the persistent unconsumed trial. */
     uint8_t body[UFF_SERVICE_REPLY_MAX - UFF_WIRE_HEADER_SIZE - 4u];
     size_t size = 0;
-    uff_status_t result = reused && !same ? UFF_ERR_CONFLICT
-                                          : run(service, request, body + 4,
-                                                &size, reset_after_tx);
+    uff_status_t result = reused && !same
+                              ? UFF_ERR_CONFLICT
+                              : run(service, request, body + 4, &size,
+                                    reset_after_tx, uid, uid_size);
     put32(body, (uint32_t)(int32_t)result);
     uff_frame_t reply = {(uint8_t)(request->command | UFF_WIRE_RESPONSE),
                          request->request_id, body, 4u + size};
